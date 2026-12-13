@@ -69,6 +69,9 @@ sync when a rule changes. (The first Streamlit version and its Neon database wer
   it was. Team Members only shows the team then (plus Login As User); `PUT /v1/team` answers 409 while the hub is
   connected and is used only without it (local work, tests). Names and emails live only in the database, never in
   this public repository.
+- Move Deals To Another TC (owner 2026-12-13; Team Members, Managers): deals keep their TC's name as text, so a
+  renamed person's or a hand-over's deals move with `POST /v1/deals/reassign-tc` (`store.rename_tc`: every deal with
+  that name, any case, to someone on the team; `updated_at` untouched; audit/ keeps it).
 - Login As User (owner 2026-11-04, as in the hub; the owner only): on Team Members the owner (GitHub secret
   `LOGIN_AS_OWNER`, never in the repo) can view the app as anyone who has signed in before: `POST /v1/login-as` makes
   a one-time Firebase sign-in for them marked `imp`, `POST /v1/login-as/back` returns (only from such a sign-in). An

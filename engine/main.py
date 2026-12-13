@@ -186,6 +186,10 @@ class CheckIn(BaseModel):
 class CheckOff(BaseModel):
     password: str = Field(max_length=200)
 
+class ReassignIn(BaseModel):
+    old: str = Field(min_length=1, max_length=80)  # the TC name on the deals now
+    new: str = Field(min_length=1, max_length=80)  # someone on the team
+
 class LoginAsIn(BaseModel):
     email: str = Field(min_length=3, max_length=120)
 
@@ -399,6 +403,24 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         return {"email": u.email, "admin": u.admin, "role": u.role, "can": u.can, "imp": u.imp,
                 "login_as": bool(owner and u.email == owner and not u.imp and e.accounts),
                 "team_from_hub": e.secrets.has_hub}
+
+    @app.post("/v1/deals/reassign-tc")
+    def reassign_tc(body: ReassignIn, u: User = Depends(admin), e: Engine = Depends(eng)):
+        """Team Members → Move Deals To Another TC (Managers; owner 2026-12-13): every deal with that TC name gets
+        someone on the team instead, for a renamed person or deals handed over. Kept in audit/ (counts in the log)."""
+        old, new = " ".join(body.old.split()), " ".join(body.new.split())
+        settings = e.store.get_settings()
+        names = [p.get("name", "") for p in settings.get("team") or []] + list(settings.get("tcs") or [])
+        if new not in names:
+            raise HTTPException(400, "Pick someone on the team.")
+        if old.lower() == new.lower():
+            raise HTTPException(400, "Pick a different person.")
+        n = e.store.rename_tc(old, new)
+        if not n:
+            raise HTTPException(404, "No deal has that TC.")
+        e.store.add_audit("tc moved", by=u.by, old=old, new=new, deals=n)
+        log.info("deals moved to another TC: %d", n)
+        return {"deals": n}
 
     @app.post("/v1/email/test")
     def email_test(u: User = Depends(admin), e: Engine = Depends(eng)):

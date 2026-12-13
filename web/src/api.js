@@ -70,6 +70,7 @@ export const api = {
   setLesson: (id, body) => call('PATCH', `/v1/lessons/${id}`, body),
   putSettings: body => call('PUT', '/v1/settings', body),
   putTeam: body => call('PUT', '/v1/team', body),
+  reassignTc: (old, nu) => call('POST', '/v1/deals/reassign-tc', { old, new: nu }),
   googleCheck: () => call('POST', '/v1/google/check'),
   testEmail: () => call('POST', '/v1/email/test'),
   helpPasswords: () => call('GET', '/v1/help/passwords'),

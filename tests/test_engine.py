@@ -462,3 +462,26 @@ def test_send_me_a_test_email_goes_to_the_manager_only(setup, monkeypatch):
     r = client.post("/v1/email/test", headers=h("tc"))
     assert r.status_code == 200 and r.json()["to"] == "pat.tc@totalchb.com"
     assert sent[0][0] == ["pat.tc@totalchb.com"] and sent[0][1].startswith("Title Commitment & Lien Agent: ")
+
+
+def test_managers_move_deals_to_another_tc(setup):
+    """Owner 2026-12-13: a renamed TC or a hand-over. Every deal with the old name gets someone on the team; only
+    managers; deals keep their place on the list."""
+    client, store = setup
+    store.set_setting("team", [{"name": "Pat Made-up", "email": "pat.tc@totalchb.com", "role": "manager", "dept": ""},
+                               {"name": "Nora Made-up", "email": "nora@totalchb.com", "role": "member", "dept": "TC"}])
+    store.set_setting("admins", ["pat.tc@totalchb.com"])
+    a = store.create_deal(by="test", address="1 Made-up Way", tc="Old Made-up Name")
+    b = store.create_deal(by="test", address="2 Made-up Way", tc="old made-up name ")
+    c = store.create_deal(by="test", address="3 Made-up Way", tc="Someone Else")
+    before = store.get_deal(a)["updated_at"]
+    move = lambda who, old, new: client.post("/v1/deals/reassign-tc", headers=h(who),  # noqa: E731
+                                             json={"old": old, "new": new})
+    assert move("owner", "Old Made-up Name", "Nora Made-up").status_code == 403  # not a manager
+    assert move("tc", "Old Made-up Name", "Not On The Team").status_code == 400
+    assert move("tc", "Nora Made-up", "Nora Made-up").status_code == 400
+    assert move("tc", "Nobody Has This", "Nora Made-up").status_code == 404
+    r = move("tc", "Old Made-up Name", "Nora Made-up")
+    assert r.status_code == 200 and r.json() == {"deals": 2}
+    assert [store.get_deal(x)["tc"] for x in (a, b, c)] == ["Nora Made-up", "Nora Made-up", "Someone Else"]
+    assert store.get_deal(a)["updated_at"] == before

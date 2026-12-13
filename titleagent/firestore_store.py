@@ -254,6 +254,16 @@ class FirestoreStore:
     def update_deal(self, deal_id: int, **fields) -> None:
         self.db.document(f"deals/{deal_id}").update({**_deal_in(fields), "updated_at": _now()})
 
+    def rename_tc(self, old: str, new: str) -> int:
+        """Every deal (open or closed) whose TC is `old` (any letter case) gets `new`: someone renamed, or deals handed
+        to another TC. Deals keep their place on the Deals list (updated_at is left alone). Returns how many."""
+        n = 0
+        for snap in self.db.collection("deals").stream():
+            if (snap.to_dict().get("tc") or "").strip().lower() == old.strip().lower():
+                snap.reference.update({"tc": new})
+                n += 1
+        return n
+
     def get_deal(self, deal_id: int) -> dict | None:
         snap = self.db.document(f"deals/{deal_id}").get()
         return _deal_out(snap.to_dict()) if snap.exists else None

@@ -780,3 +780,9 @@ span.person-chip { cursor: default; }
 .deal-nav-n { font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--text-muted);
   font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 640px) { .deal-nav { margin-left: 0; flex: 1 1 100%; justify-content: space-between; } }
+
+/* Team Members → Move Deals To Another TC */
+.move-deals { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.move-deals .field { flex: 1 1 220px; min-width: 0; }
+.move-deals > svg { margin-bottom: 14px; color: var(--text-muted); }
+@media (max-width: 640px) { .move-deals > svg { display: none; } .move-deals .btn { flex: 1 1 100%; justify-content: center; } }

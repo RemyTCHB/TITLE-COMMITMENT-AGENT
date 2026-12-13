@@ -925,6 +925,11 @@ def story(reader: str) -> list:
         "Managers and TC leaves this team.",
         "Anyone else with a @totalchb.com account can still sign in, as a Member.",
     ])]
+    s += [P("Someone's name changed, or they handed their deals over? Each deal keeps its TC's name, so at the bottom "
+            "of Team, <b>Move Deals To Another TC</b>: pick the old name (names no longer on the team are listed "
+            "first, with how many deals), pick who takes them, click <b>Move</b> and confirm. Every deal, open or "
+            "closed, then shows the new TC on the deal, on Deals and in the daily email. Their sign-in, the team "
+            "list and the daily email follow the Universal Team Hub on their own.")]
     s += [box("<b>Login As User</b> (the owner only): on Team Members, the owner can see the app exactly as "
               "someone sees it. Click <b>Login As User</b> on that person and confirm. An orange bar across the top "
               "shows whose view it is; <b>Back To</b> returns to your own account. Anything changed meanwhile is "

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { signInWithToken } from '../firebase.js';
 import { go } from '../router.js';
-import { useSettings } from '../data.js';
+import { useDeals, useSettings } from '../data.js';
 import { Icon, Menu, Modal, PageTitle, Spinner, Stat, initials, useMenu, useToast } from '../ui.jsx';
 
 const ROLE = { manager: 'Manager', lead: 'Team Leader', member: 'Member' };
@@ -93,6 +93,62 @@ function Row({ p, admin, onEdit, onRemove, onLoginAs }) {
   );
 }
 
+// Move Deals To Another TC (Managers; owner 2026-12-13): each deal keeps its TC's name as text, so when someone's
+// name changes (the team follows the hub) or they hand their deals over, their deals move to someone on the team here.
+function MoveDeals({ team, tcs }) {
+  const toast = useToast();
+  const { deals } = useDeals();
+  const people = [...new Set([...(tcs || []), ...team.map(p => p.name)])].filter(Boolean);
+  const counts = {};
+  for (const d of deals || []) { const tc = (d.tc || '').trim(); if (tc) counts[tc] = (counts[tc] || 0) + 1; }
+  const onTeam = n => people.some(p => p.toLowerCase() === n.toLowerCase());
+  const names = Object.keys(counts).sort((a, b) => onTeam(a) - onTeam(b) || a.localeCompare(b));
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const old = from || names.find(n => !onTeam(n)) || names[0] || '';
+  const nu = to || people.find(p => p.toLowerCase() !== old.toLowerCase()) || '';
+  if (!deals || !names.length) return null;
+  const move = async () => {
+    setBusy(true);
+    try {
+      const r = await api.reassignTc(old, nu);
+      toast(`${r.deals} deal${r.deals === 1 ? '' : 's'} moved from ${old} to ${nu}.`);
+      setAsking(false); setFrom(''); setTo('');
+    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
+  };
+  return (
+    <section class="card" style="padding:20px 24px;display:flex;flex-direction:column;gap:12px">
+      <h2 style="font-size:18px">Move Deals To Another TC</h2>
+      <span class="row-sub">Each deal keeps its TC's name. When someone's name changes, or they hand their deals over,
+        move their deals to someone on the team. Names not on the team are listed first.</span>
+      <div class="move-deals">
+        <label class="field"><span>From</span>
+          <select class="input" value={old} onChange={e => setFrom(e.currentTarget.value)}>
+            {names.map(n => <option key={n} value={n}>{n} ({counts[n]} deal{counts[n] === 1 ? '' : 's'}){onTeam(n) ? '' : ' · not on the team'}</option>)}
+          </select></label>
+        <Icon name="right" />
+        <label class="field"><span>To</span>
+          <select class="input" value={nu} onChange={e => setTo(e.currentTarget.value)}>
+            {people.filter(p => p.toLowerCase() !== old.toLowerCase()).map(p => <option key={p} value={p}>{p}</option>)}
+          </select></label>
+        <button type="button" class="btn primary pill" disabled={!old || !nu} onClick={() => setAsking(true)}>
+          <Icon name="users" /> Move {counts[old] || 0} Deal{counts[old] === 1 ? '' : 's'}</button>
+      </div>
+      {asking && (
+        <Modal title="Move These Deals?" onClose={() => !busy && setAsking(false)}>
+          <p class="lede" style="font-size:15px">Every deal with <b>{old}</b> as its TC ({counts[old]}, open and closed)
+            will show <b>{nu}</b> instead: on the deal, on Deals and in the daily email.</p>
+          <div class="actions">
+            <button class="btn ghost pill" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+            <button class="btn primary pill" disabled={busy} onClick={move}>{busy && <Spinner />} Move The Deals</button>
+          </div>
+        </Modal>)}
+    </section>
+  );
+}
+
 export function Team({ me }) {
   const toast = useToast();
   const s = useSettings();
@@ -171,6 +227,8 @@ export function Team({ me }) {
             onClick={() => setDraft(JSON.parse(JSON.stringify(saved)))}>Cancel</button>
           <span class="row-sub">Saving sets who the admins are (the managers) and the TC list on Analyze.</span>
         </div>)}
+
+      {me?.admin && <MoveDeals team={saved || []} tcs={s?.tcs} />}
 
       {loginAs && (
         <Modal title={`Login As ${loginAs.name}?`} onClose={() => !switching && setLoginAs(null)}>
