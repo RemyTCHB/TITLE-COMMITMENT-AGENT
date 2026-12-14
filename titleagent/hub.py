@@ -167,12 +167,13 @@ class HubTeamError(Exception):
 
 
 def team(secrets, post=None) -> list[dict]:
-    """The Managers and the TC department from the hub's team directory (owner 2026-11-13: the team follows the hub,
-    as TC Checklist's names do). POST <hub>/team with {} signed like the sync; the hub answers
-    {"people": [{name, email, role, dept, photo}]}, Managers first, then TC with its Team Leaders first."""
+    """The whole team from the hub's team directory (owner 2026-11-13: the team follows the hub; owner 2026-12-14:
+    every person, as the hub's Team Members shows them). POST <hub>/team with {"all": true} signed like the sync; the
+    hub answers {"people": [{name, email, role (manager / admin / lead / member), dept, photo, sees, deptView}]}:
+    Managers, Admins, then each department with its Team Leaders first, then No Department."""
     if not getattr(secrets, "has_hub", False):
         raise HubTeamError("The Team Hub isn't connected.")
-    body = b"{}"
+    body = b'{"all": true}'
     try:
         r = (post or requests.post)(f"{secrets.hub_url.rstrip('/')}/team", data=body,
                                     headers=signed_headers(secrets.hub_secret, body), timeout=6)
@@ -184,21 +185,25 @@ def team(secrets, post=None) -> list[dict]:
 
 
 def team_rows(people: list[dict], allowed) -> list[dict]:
-    """The hub's people as this app's team: name, email, role (manager / lead / member), dept ("TC" or ""), photo (a
-    hub photo link or a small JPEG / PNG data: URL, else none). Sign-ins this app doesn't allow and repeats are left
-    out; the hub's order is kept."""
+    """The hub's people as this app's team: name, email, role (manager / admin / lead / member), dept (the hub's; none
+    for managers and admins), sees and deptView (as the hub shows them), photo (a hub photo link or a small JPEG / PNG
+    data: URL, else none). An admin has a manager's powers here (owner 2026-12-14). Sign-ins this app doesn't allow and
+    repeats are left out; the hub's order is kept."""
     rows, seen, room = [], set(), 650_000  # one settings record holds them all (1 MB at most)
     for p in people:
         email = str(p.get("email") or "").strip().lower()
         if not email or email in seen or not allowed(email):
             continue
         seen.add(email)
-        role = p.get("role") if p.get("role") in ("manager", "lead", "member") else "member"
+        role = p.get("role") if p.get("role") in ("manager", "admin", "lead", "member") else "member"
         photo = str(p.get("photo") or "")
         ok = ((photo.startswith(PHOTO_HOSTS) and len(photo) < 2000)
               or (_DATA_PHOTO.match(photo) and len(photo) < 120_000))
         photo = photo if ok and len(photo) <= room else ""
         room -= len(photo)
+        boss = role in ("manager", "admin")
+        dept = "" if boss else str(p.get("dept") or "")[:20]
+        sees = [str(d)[:20] for d in (p.get("sees") or []) if isinstance(d, str)][:10]
         rows.append({"name": " ".join(str(p.get("name") or email).split())[:80], "email": email, "role": role,
-                     "dept": "TC" if role != "manager" and p.get("dept") == "TC" else "", "photo": photo})
+                     "dept": dept, "photo": photo, "sees": sees, "deptView": bool(p.get("deptView")) or boss})
     return rows

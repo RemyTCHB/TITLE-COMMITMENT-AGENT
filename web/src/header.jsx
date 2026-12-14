@@ -75,7 +75,7 @@ function OnlineNow({ menu, user, online }) {
     const t = team.find(x => x.email === p.email);
     const name = t?.name || p.email.split('@')[0].replace(/[._]/g, ' ');
     return { ...p, name, photo: t?.photo || '',
-      sub: [t?.role === 'manager' ? 'Manager' : t?.dept, p.email === me ? 'You' : ''].filter(Boolean).join(' · ') || 'Team' };
+      sub: [t?.role === 'manager' ? 'Manager' : t?.role === 'admin' ? 'Admin' : t?.dept, p.email === me ? 'You' : ''].filter(Boolean).join(' · ') || 'Team' };
   }).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <Menu menu={menu} label="Online now" cls="online-menu" keepOpen>
@@ -113,7 +113,7 @@ function Account({ user, me, onHelp, theme, setTheme, online, onOnline }) {
   const s = useSettings();
   const [leaving, setLeaving] = useState(false);
   const person = (s?.team || []).find(p => p.email === (user.email || '').toLowerCase());
-  const role = !me ? '' : me.admin ? 'Manager'
+  const role = !me ? '' : me.admin ? (me.role === 'admin' ? 'Admin' : 'Manager')
     : `${me.role === 'lead' ? 'Team Leader' : 'Member'}${person?.dept ? ` · ${person.dept}` : ''}`;
   const open = fn => () => { menu.close(); fn(); };
   return (

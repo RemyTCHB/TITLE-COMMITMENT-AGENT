@@ -201,7 +201,7 @@ def test_the_team_comes_from_the_hub_signed(monkeypatch):
         return Answer(200, {"people": [{"name": "Sample Boss", "email": "boss@totalchb.com", "role": "manager"}]})
 
     assert real.team(SECRETS, post=post) == [{"name": "Sample Boss", "email": "boss@totalchb.com", "role": "manager"}]
-    assert asked == [("https://hub.example/api/title-agent/team", {})]  # {} = the Managers and TC
+    assert asked == [("https://hub.example/api/title-agent/team", {"all": True})]  # the whole team (2026-12-14)
     with pytest.raises(real.HubTeamError, match="401"):
         real.team(SECRETS, post=lambda *a, **k: Answer(401))
     with pytest.raises(real.HubTeamError, match="isn't connected"):
@@ -217,13 +217,21 @@ def test_team_rows_from_the_hub():
                "photo": "javascript:alert(1)"},
               {"name": "Outside", "email": "x@gmail.com", "role": "member", "dept": "TC"},
               {"name": "Again", "email": "sam@totalchb.com", "role": "lead", "dept": "TC"},
-              {"name": "Ops Person", "email": "ops@totalchb.com", "role": "odd", "dept": "OPS"}]
+              {"name": "Ops Person", "email": "ops@totalchb.com", "role": "odd", "dept": "OPS", "sees": ["OPS", 3],
+               "deptView": True},
+              {"name": "Ada Admin", "email": "ada@totalchb.com", "role": "admin", "dept": "TC"}]
     rows = hub.team_rows(people, lambda m: m.endswith("@totalchb.com"))
     assert rows == [
-        {"name": "Sample Boss", "email": "boss@totalchb.com", "role": "manager", "dept": "", "photo": link},
-        {"name": "Lee Lead", "email": "lee@totalchb.com", "role": "lead", "dept": "TC", "photo": jpeg},
-        {"name": "Sam Member", "email": "sam@totalchb.com", "role": "member", "dept": "TC", "photo": ""},
-        {"name": "Ops Person", "email": "ops@totalchb.com", "role": "member", "dept": "", "photo": ""}]
+        {"name": "Sample Boss", "email": "boss@totalchb.com", "role": "manager", "dept": "", "photo": link,
+         "sees": [], "deptView": True},
+        {"name": "Lee Lead", "email": "lee@totalchb.com", "role": "lead", "dept": "TC", "photo": jpeg,
+         "sees": [], "deptView": False},
+        {"name": "Sam Member", "email": "sam@totalchb.com", "role": "member", "dept": "TC", "photo": "",
+         "sees": [], "deptView": False},
+        {"name": "Ops Person", "email": "ops@totalchb.com", "role": "member", "dept": "OPS", "photo": "",
+         "sees": ["OPS"], "deptView": True},
+        {"name": "Ada Admin", "email": "ada@totalchb.com", "role": "admin", "dept": "", "photo": "",
+         "sees": [], "deptView": True}]
 
 
 def test_engine_team_follows_the_hub(monkeypatch):

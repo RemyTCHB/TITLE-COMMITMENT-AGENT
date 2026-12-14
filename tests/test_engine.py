@@ -331,6 +331,42 @@ def test_login_as_user_is_for_the_owner_only_and_signs_changes_via_them():
     assert off.post("/v1/login-as", json={"email": "pat.tc@totalchb.com"}, headers=h("owner")).status_code == 403
 
 
+def test_admins_have_manager_powers_and_login_as_team_leaders_and_members_only():
+    """Owner 2026-12-14: the hub's Admins manage here like Managers, and may view as Team Leaders and Members only."""
+    from tests.conftest import firestore_store
+
+    store = firestore_store()
+    store.set_setting("team", [{"name": "Boss Made-up", "email": "owner@totalchb.com", "role": "manager", "dept": ""},
+                               {"name": "Ada Made-up", "email": "ada@totalchb.com", "role": "admin", "dept": ""},
+                               {"name": "Pat Made-up", "email": "pat.tc@totalchb.com", "role": "member", "dept": "TC"}],
+                      by="test")
+    store.set_setting("admins", ["owner@totalchb.com", "ada@totalchb.com"], by="test")
+    acc = FakeAccounts()
+    acc.users["ada@totalchb.com"] = {"uid": "u-ada", "disabled": False}
+    tokens = {**TOKENS, "ada": {"email": "ada@totalchb.com", "email_verified": True, "uid": "u-ada"},
+              "as-tc-ada": {"email": "pat.tc@totalchb.com", "email_verified": True, "uid": "u-tc",
+                            "imp": "ada@totalchb.com"}}
+    client = TestClient(create_app(Engine(secrets=Secrets(None, None, None, login_as_owner="owner@totalchb.com"),
+                                          store=store, llm=demo.scripted_llm, verify=lambda t: tokens[t],
+                                          accounts=acc)))
+    me = client.get("/v1/me", headers=h("ada")).json()
+    assert me["admin"] is True and me["role"] == "admin" and me["login_as"] is True and all(me["can"].values())
+    assert client.post("/v1/login-as", json={"email": "owner@totalchb.com"}, headers=h("ada")).status_code == 400
+    r = client.post("/v1/login-as", json={"email": "pat.tc@totalchb.com"}, headers=h("ada"))
+    assert r.status_code == 200 and r.json() == {"token": "token-for-u-tc-imp-ada@totalchb.com"}
+    assert client.get("/v1/me", headers=h("tc")).json()["login_as"] is False
+    assert client.post("/v1/login-as", json={"email": "ada@totalchb.com"}, headers=h("tc")).status_code == 403
+    # a manager or another admin: no
+    store.set_setting("team", [*store.get_settings()["team"],
+                               {"name": "Bo Made-up", "email": "bo@totalchb.com", "role": "admin", "dept": ""}],
+                      by="test")
+    acc.users["bo@totalchb.com"] = {"uid": "u-bo", "disabled": False}
+    assert client.post("/v1/login-as", json={"email": "bo@totalchb.com"}, headers=h("ada")).status_code == 403
+    # back to the admin from a sign-in the admin started
+    r = client.post("/v1/login-as/back", headers=h("as-tc-ada"))
+    assert r.status_code == 200 and r.json() == {"token": "token-for-u-ada"}
+
+
 def test_who_is_online_checks_in_through_the_engine():
     from tests.conftest import firestore_store
 

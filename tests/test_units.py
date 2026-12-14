@@ -354,10 +354,14 @@ def test_daily_email_overdue_and_cleared_the_day_before():
 
 
 def test_daily_email_goes_to_everyone_on_the_team():
-    """Owner 2026-11-19: everyone on the team (it follows the hub), plus Settings' extra addresses, once each."""
-    settings = {"team": [{"email": "Pat@totalchb.com"}, {"email": "sam@totalchb.com"}],
+    """Owner 2026-11-19: everyone on the team (it follows the hub), plus Settings' extra addresses, once each.
+    Since 2026-12-14 the team lists every department, so: Managers, Admins and TC."""
+    settings = {"team": [{"email": "Pat@totalchb.com", "role": "manager"}, {"email": "sam@totalchb.com", "dept": "TC"},
+                         {"email": "dispo@totalchb.com", "role": "lead", "dept": "DISPO"},
+                         {"email": "ada@totalchb.com", "role": "admin"}],
                 "email_recipients": ["sam@totalchb.com", "closer@example.com"]}
-    assert recipients_for(settings) == ["pat@totalchb.com", "sam@totalchb.com", "closer@example.com"]
+    assert recipients_for(settings) == ["pat@totalchb.com", "sam@totalchb.com", "ada@totalchb.com",
+                                        "closer@example.com"]
     assert recipients_for({"team": [], "email_recipients": []}) == []
 
 

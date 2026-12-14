@@ -786,3 +786,18 @@ span.person-chip { cursor: default; }
 .move-deals .field { flex: 1 1 220px; min-width: 0; }
 .move-deals > svg { margin-bottom: 14px; color: var(--text-muted); }
 @media (max-width: 640px) { .move-deals > svg { display: none; } .move-deals .btn { flex: 1 1 100%; justify-content: center; } }
+
+/* Team Members from the hub (owner 2026-12-14): the hub's layout, read-only */
+.hub-row .team-name .team-login { align-self: flex-start; margin-top: 6px; }
+.hub-fields { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; flex: 1 1 520px; }
+.pill-pick.ro { cursor: default; justify-content: flex-start; }
+.admin-note { font-family: var(--font-display); font-weight: 700; font-size: 13px; color: var(--tchb-green-600); }
+.sees { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-muted); }
+.sees-chip { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border-strong); font-family: var(--font-display);
+  font-weight: 700; font-size: 11px; letter-spacing: 0.04em; color: var(--text-muted); }
+.sees-chip.on { background: var(--tchb-indigo-700); border-color: var(--tchb-indigo-700); color: #fff; }
+:root[data-theme='dark'] .sees-chip.on { background: #756dc4; border-color: #756dc4; }
+.dept-view { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 700;
+  font-size: 13px; color: var(--text-body); }
+.dept-view .switch { cursor: default; }
+@media (max-width: 760px) { .hub-fields { justify-content: flex-start; flex-basis: 100%; } .hub-row .pill-pick { flex: 0 1 auto; width: auto; } }

@@ -143,9 +143,11 @@ def window(today: date) -> tuple[datetime, datetime, str]:
 
 
 def recipients_for(settings: dict) -> list[str]:
-    """Everyone on the team (it follows the Universal Team Hub), plus anyone added in Settings → Daily Email."""
+    """The Managers, Admins and the TC department (the team follows the Universal Team Hub, which also lists the other
+    departments since 2026-12-14), plus anyone added in Settings → Daily Email."""
     out: list[str] = []
-    for e in [p.get("email", "") for p in settings.get("team") or []] + list(settings.get("email_recipients") or []):
+    team = [p for p in settings.get("team") or [] if p.get("role") in ("manager", "admin") or p.get("dept") == "TC"]
+    for e in [p.get("email", "") for p in team] + list(settings.get("email_recipients") or []):
         e = (e or "").strip().lower()
         if e and e not in out:
             out.append(e)

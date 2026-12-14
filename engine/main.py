@@ -44,8 +44,9 @@ TEAM_EVERY = 600  # seconds between reads of the hub's team (as TC Checklist's 1
 
 def team_key(t) -> list:
     """The same team? (Firestore hands fields back in its own order, so compare the values.)"""
-    return [[p.get("name"), p.get("email"), p.get("role"), p.get("dept") or "", p.get("photo") or ""]
-            for p in (t or [])]
+    return [[p.get("name"), p.get("email"), p.get("role"), p.get("dept") or "", p.get("photo") or "",
+             list(p.get("sees") or []), bool(p.get("deptView"))] for p in (t or [])]
+BOSS = ("manager", "admin")  # an admin (owner 2026-12-14) has a manager's powers here
 JOB_ID = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
@@ -121,9 +122,9 @@ class User:
     email: str
     uid: str
     admin: bool  # a Manager on the Team tab (before a team is saved: everyone listed in admins, or everyone)
-    role: str = "member"  # manager | lead | member (not on the team: member)
+    role: str = "member"  # manager | admin | lead | member (not on the team: member; admin: manager powers)
     can: dict | None = None  # {permission: bool} from Settings → Permissions
-    imp: str = ""  # Login As User: the owner who is signed in as this person ('' normally)
+    imp: str = ""  # Login As User: the owner or Admin who is signed in as this person ('' normally)
 
     @property
     def by(self) -> str:
@@ -249,15 +250,15 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         return state["engine"]
 
     def save_team(e: Engine, people: list[dict], by: str):
-        """The team, the admins (the managers) and the TC list (everyone in TC, leaders first)."""
+        """The team, the admins (the managers and the hub's Admins) and the TC list (everyone in TC, leaders first)."""
         tc = [p for p in people if p["dept"] == "TC"]
         e.store.set_setting("team", people, by=by)
-        e.store.set_setting("admins", [p["email"] for p in people if p["role"] == "manager"], by=by)
+        e.store.set_setting("admins", [p["email"] for p in people if p["role"] in BOSS], by=by)
         e.store.set_setting("tcs", [p["name"] for p in tc if p["role"] == "lead"]
                             + [p["name"] for p in tc if p["role"] != "lead"], by=by)
 
     def sync_team(e: Engine, force: bool = False) -> str:
-        """The team follows the Universal Team Hub (owner 2026-11-13): its Managers and TC department, read at most
+        """The team follows the Universal Team Hub (owner 2026-11-13; the whole team since 2026-12-14), read at most
         every TEAM_EVERY seconds (on sign-in checks and the morning task) and saved only when something changed.
         Unreachable hub or no managers in its answer: the team stays as it was. Logs counts only."""
         if not e.secrets.has_hub or (not force and time.time() - state["team_at"] < TEAM_EVERY):
@@ -296,7 +297,8 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         admins = [a.strip().lower() for a in settings.get("admins", []) if a.strip()]
         is_admin = not admins or email in admins
         on_team = next((p for p in settings.get("team") or [] if p.get("email") == email), None)
-        role = "manager" if is_admin else (on_team or {}).get("role", "member")
+        role = ("admin" if (on_team or {}).get("role") == "admin" else "manager") if is_admin \
+            else (on_team or {}).get("role", "member")
         rules = {**DEFAULT_SETTINGS["permissions"].get(role, {}), **(settings.get("permissions") or {}).get(role, {})}
         can = {k: is_admin or bool(rules.get(k)) for k in PERMISSIONS}
         return User(email=email, uid=str(claims.get("uid") or claims.get("user_id") or ""), admin=is_admin,
@@ -401,7 +403,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     def me(u: User = Depends(user), e: Engine = Depends(eng)):
         owner = e.secrets.login_as_owner
         return {"email": u.email, "admin": u.admin, "role": u.role, "can": u.can, "imp": u.imp,
-                "login_as": bool(owner and u.email == owner and not u.imp and e.accounts),
+                "login_as": bool(e.accounts and not u.imp and ((owner and u.email == owner) or u.role == "admin")),
                 "team_from_hub": e.secrets.has_hub}
 
     @app.post("/v1/deals/reassign-tc")
@@ -485,36 +487,43 @@ def create_app(engine: Engine | None = None) -> FastAPI:
     # ---- Login As User (owner 2026-11-04, as in the hub): the owner signs in as a team member to see their view
     @app.post("/v1/login-as")
     def login_as(body: LoginAsIn, u: User = Depends(user), e: Engine = Depends(eng)):
-        """A one-time sign-in for that person, marked imp: the owner (they see and change exactly what that person
-        can; changes are recorded "<them> (via <owner>)"). Only the owner, never from a borrowed sign-in."""
+        """A one-time sign-in for that person, marked imp: whoever asked (they see and change exactly what that person
+        can; changes are recorded "<them> (via <who asked>)"). The owner, or an Admin for Team Leaders and Members
+        (owner 2026-12-14: never a Manager or another Admin); never from a borrowed sign-in."""
         owner = e.secrets.login_as_owner
-        if not (owner and e.accounts and u.email == owner and not u.imp):
-            raise HTTPException(403, "Only the owner can do this.")
+        is_owner = bool(owner and u.email == owner)
+        if not (e.accounts and not u.imp and (is_owner or u.role == "admin")):
+            raise HTTPException(403, "Only the owner and Admins can do this.")
         target = body.email.strip().lower()
-        if target == owner or not email_allowed(target, e.secrets.allowed_emails, e.secrets.allowed_domains):
+        if target in (owner, u.email) or not email_allowed(target, e.secrets.allowed_emails, e.secrets.allowed_domains):
             raise HTTPException(400, "Which team member?")
+        if not is_owner:
+            them = next((p for p in e.store.get_settings().get("team") or [] if p.get("email") == target), None)
+            if (them or {}).get("role") in BOSS:
+                raise HTTPException(403, "Admins can view as Team Leaders and Members only.")
         found = e.accounts.user_by_email(target)
         if not found:
             raise HTTPException(404, "They haven't signed in to the Title Commitment & Lien Agent yet, so there is no "
                                      "account to open.")
         if found["disabled"]:
             raise HTTPException(403, "That account is turned off.")
-        token = e.accounts.sign_in_token(found["uid"], {"imp": owner})
-        e.store.add_audit("login as", by=owner, person=target)
+        token = e.accounts.sign_in_token(found["uid"], {"imp": u.email})
+        e.store.add_audit("login as", by=u.email, person=target)
         log.info("login as: ok")
         return JSONResponse({"token": token}, headers={"Cache-Control": "no-store"})
 
     @app.post("/v1/login-as/back")
     def login_back(u: User = Depends(user), e: Engine = Depends(eng)):
-        """Back to the owner's own account, from a sign-in the owner started (and only from one)."""
+        """Back to your own account, from a sign-in the owner or an Admin started (and only from one)."""
         owner = e.secrets.login_as_owner
-        if not (owner and e.accounts and u.imp and u.imp == owner):
+        admins = [p.get("email") for p in e.store.get_settings().get("team") or [] if p.get("role") == "admin"]
+        if not (e.accounts and u.imp and (u.imp == owner or u.imp in admins)):
             raise HTTPException(403, "Not a Login As session.")
-        found = e.accounts.user_by_email(owner)
+        found = e.accounts.user_by_email(u.imp)
         if not found:
             raise HTTPException(500, "Couldn't switch back. Sign in with Google.")
         token = e.accounts.sign_in_token(found["uid"])
-        e.store.add_audit("back", by=owner, person=u.email)
+        e.store.add_audit("back", by=u.imp, person=u.email)
         log.info("login as: back")
         return JSONResponse({"token": token}, headers={"Cache-Control": "no-store"})
 

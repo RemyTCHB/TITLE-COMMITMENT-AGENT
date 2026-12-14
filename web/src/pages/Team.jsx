@@ -1,9 +1,12 @@
 // Team (Managers only, from the account menu): who's on it, with roles, departments and photos, as in the Universal
 // Team Hub's Team Members.
 // Managers are the admins (they approve lessons and change settings); everyone in TC is in the TC list.
-// Owner 2026-11-13: once the Team Hub is connected (me.team_from_hub) the team follows the hub's Managers and TC
-// department on its own (the engine reads it at most every 10 minutes) and this page only shows it, with Login As
-// User. Without the hub (local work) it is edited here and saved through the engine (PUT /v1/team).
+// Owner 2026-11-13: once the Team Hub is connected (me.team_from_hub) the team follows the hub on its own (the engine
+// reads it at most every 10 minutes) and this page only shows it, with Login As User. Owner 2026-12-14: the whole team,
+// laid out as the hub's Team Members (Managers, Admins, each department, No Department; role, department, the
+// departments each person sees and Dept View), read-only, without the hub's company chips. An Admin has a Manager's
+// powers here and may Login As Team Leaders and Members. Without the hub (local work) it is edited here and saved
+// through the engine (PUT /v1/team).
 import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { signInWithToken } from '../firebase.js';
@@ -12,8 +15,11 @@ import { useDeals, useSettings } from '../data.js';
 import { Icon, Menu, Modal, PageTitle, Spinner, Stat, initials, useMenu, useToast } from '../ui.jsx';
 
 const ROLE = { manager: 'Manager', lead: 'Team Leader', member: 'Member' };
+const HUB_ROLE = { manager: 'Manager', admin: 'Admin', lead: 'Team Leader', member: 'Member' };
+const HUB_DEPTS = ['TC', 'DISPO', 'ACQ', 'OPS', 'FUS'];
+const boss = p => p.role === 'manager' || p.role === 'admin';
 // The same team? (Firestore hands fields back in its own order, so compare the values.)
-const key = t => JSON.stringify((t || []).map(p => [p.name, p.email, p.role, p.dept || '', p.photo || '']));
+const key = t => JSON.stringify((t || []).map(p => [p.name, p.email, p.role, p.dept || '', p.photo || '', p.sees || [], !!p.deptView]));
 const DEPT = { TC: 'TC', '': 'No Department' };
 
 // A photo, centre-cropped to a small square JPEG (as the hub does), kept as a data: URL with the team.
@@ -93,6 +99,29 @@ function Row({ p, admin, onEdit, onRemove, onLoginAs }) {
   );
 }
 
+// One person as the hub's Team Members shows them, read-only (the hub is where they change).
+function HubRow({ p, onLoginAs }) {
+  return (
+    <div class="team-row hub-row">
+      <div class="team-who">
+        <Avatar person={p} />
+        <div class="team-name"><b>{p.name}</b><span>{p.email}</span>
+          {onLoginAs && <button type="button" class="btn glass pill sm team-login" title={`See the app as ${p.name} sees it`}
+            onClick={onLoginAs}><Icon name="users" /> Login As User</button>}</div>
+      </div>
+      <div class="hub-fields">
+        <span class="pill-pick glass ro">{HUB_ROLE[p.role] || 'Member'}</span>
+        {!boss(p) && <span class="pill-pick glass ro">{p.dept || 'No Dept'}</span>}
+        {p.role === 'admin' && <span class="admin-note">Every department · No MGMT tasks</span>}
+        {!boss(p) && <span class="sees" aria-label={`Sees ${(p.sees || []).join(', ') || 'no departments'}`}>Sees
+          {HUB_DEPTS.map(d => <span key={d} class={`sees-chip${(p.sees || []).includes(d) ? ' on' : ''}`}>{d}</span>)}</span>}
+        {!boss(p) && <span class="dept-view"><span class="switch" role="switch" aria-checked={!!p.deptView}
+          aria-disabled="true" aria-label="Dept View" />Dept View</span>}
+      </div>
+    </div>
+  );
+}
+
 // Move Deals To Another TC (Managers; owner 2026-12-13): each deal keeps its TC's name as text, so when someone's
 // name changes (the team follows the hub) or they hand their deals over, their deals move to someone on the team here.
 function MoveDeals({ team, tcs }) {
@@ -168,6 +197,15 @@ export function Team({ me }) {
   }, [s, me]);
   // From the hub: always show the team as saved (it changes on its own).
   useEffect(() => { if (me?.team_from_hub && saved) setDraft(JSON.parse(JSON.stringify(saved))); }, [me, key(saved)]);
+  const goLoginAs = async () => {
+    setSwitching(true);
+    try {
+      const { token } = await api.loginAs(loginAs.email);
+      await signInWithToken(token);
+      toast(`Now viewing the Title Commitment & Lien Agent as ${loginAs.name}.`);
+      setLoginAs(null); go('');
+    } catch (e) { toast(e.message, true); } finally { setSwitching(false); }
+  };
   if (me && !me.admin) return <section class="empty"><h3>Managers only</h3><p>Ask a manager to change the team.</p></section>;
   if (!draft) return <p class="lede"><Spinner /> Loading the team…</p>;
   const dirty = !saved || key(draft) !== key(saved);
@@ -185,6 +223,35 @@ export function Team({ me }) {
     catch (e) { toast(e.message, true); } finally { setBusy(false); }
   };
   const by = (a, b) => (a.role === 'lead' ? 0 : 1) - (b.role === 'lead' ? 0 : 1);
+  const canLogin = p => me?.login_as && p.email !== me.email && saved?.some(x => x.email === p.email)
+    && (me.role !== 'admin' || !boss(p));
+  if (fromHub) {
+    const groups = [['Managers', draft.filter(p => p.role === 'manager')], ['Admins', draft.filter(p => p.role === 'admin')],
+      ...HUB_DEPTS.map(d => [d, draft.filter(p => !boss(p) && p.dept === d)]),
+      ['No Department', draft.filter(p => !boss(p) && !HUB_DEPTS.includes(p.dept))]].filter(([, rows]) => rows.length);
+    return (
+      <>
+        <PageTitle>Team <span class="accent">Members</span></PageTitle>
+        <div class="line-stats center">
+          <Stat value={draft.filter(p => p.role === 'manager').length} label="Managers" />
+          <Stat value={draft.filter(p => p.role === 'admin').length} label="Admins" />
+          <Stat value={draft.filter(p => p.dept === 'TC').length} label="In TC" />
+          <Stat value={draft.length} label="People" />
+        </div>
+        <div class="note">The team comes from the Universal Team Hub, exactly as its Team Members shows it: roles,
+          departments, the departments each person sees and Dept View. Add, remove or change people there (your photo →
+          Team Members); changes show here within 10 minutes. Managers and Admins manage this app; the TC list on Analyze
+          is everyone in TC. <a href="https://hub.totalchb.com" target="_blank" rel="noopener">Open the Team Hub</a></div>
+        {groups.map(([label, rows]) => (
+          <section key={label} class="card team-group">
+            <div class="eyebrow">{label}</div>
+            {rows.map(p => <HubRow key={p.email} p={p} onLoginAs={canLogin(p) ? () => setLoginAs(p) : null} />)}
+          </section>))}
+        <MoveDeals team={saved || []} tcs={s?.tcs} />
+        {loginAs && <LoginAsModal who={loginAs} busy={switching} onClose={() => setLoginAs(null)} onGo={goLoginAs} />}
+      </>
+    );
+  }
   const groups = [['Managers', draft.filter(p => p.role === 'manager')],
     ['TC', draft.filter(p => p.role !== 'manager' && p.dept === 'TC').sort(by)],
     ['No Department', draft.filter(p => p.role !== 'manager' && p.dept !== 'TC').sort(by)]].filter(([, rows]) => rows.length);
@@ -217,7 +284,7 @@ export function Team({ me }) {
           <div class="eyebrow">{label}</div>
           {rows.map(p => <Row key={p.email} p={p} admin={admin} onEdit={x => edit(p.email, x)}
             onRemove={() => setDraft(d => d.filter(x => x.email !== p.email))}
-            onLoginAs={me?.login_as && p.email !== me.email && saved?.some(x => x.email === p.email) ? () => setLoginAs(p) : null} />)}
+            onLoginAs={canLogin(p) ? () => setLoginAs(p) : null} />)}
         </section>))}
 
       {admin && (
@@ -230,24 +297,22 @@ export function Team({ me }) {
 
       {me?.admin && <MoveDeals team={saved || []} tcs={s?.tcs} />}
 
-      {loginAs && (
-        <Modal title={`Login As ${loginAs.name}?`} onClose={() => !switching && setLoginAs(null)}>
-          <p class="lede" style="font-size:15px">You will see and work in the Title Commitment & Lien Agent exactly as
-            {' '}{loginAs.name} does. Anything you change is logged as made for them via you. Use Back To at the top to
-            come back.</p>
-          <div class="actions">
-            <button class="btn ghost pill" disabled={switching} onClick={() => setLoginAs(null)}>Cancel</button>
-            <button class="btn primary pill" disabled={switching} onClick={async () => {
-              setSwitching(true);
-              try {
-                const { token } = await api.loginAs(loginAs.email);
-                await signInWithToken(token);
-                toast(`Now viewing the Title Commitment & Lien Agent as ${loginAs.name}.`);
-                setLoginAs(null); go('');
-              } catch (e) { toast(e.message, true); } finally { setSwitching(false); }
-            }}>{switching ? <Spinner /> : <Icon name="users" />} Login As {loginAs.name.split(' ')[0]}</button>
-          </div>
-        </Modal>)}
+      {loginAs && <LoginAsModal who={loginAs} busy={switching} onClose={() => setLoginAs(null)} onGo={goLoginAs} />}
     </>
+  );
+}
+
+function LoginAsModal({ who, busy, onClose, onGo }) {
+  return (
+    <Modal title={`Login As ${who.name}?`} onClose={() => !busy && onClose()}>
+      <p class="lede" style="font-size:15px">You will see and work in the Title Commitment & Lien Agent exactly as
+        {' '}{who.name} does. Anything you change is logged as made for them via you. Use Back To at the top to
+        come back.</p>
+      <div class="actions">
+        <button class="btn ghost pill" disabled={busy} onClick={onClose}>Cancel</button>
+        <button class="btn primary pill" disabled={busy} onClick={onGo}>{busy ? <Spinner /> : <Icon name="users" />} Login
+          As {who.name.split(' ')[0]}</button>
+      </div>
+    </Modal>
   );
 }
