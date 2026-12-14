@@ -112,7 +112,6 @@ function HubRow({ p, onLoginAs }) {
       <div class="hub-fields">
         <span class="pill-pick glass ro">{HUB_ROLE[p.role] || 'Member'}</span>
         {!boss(p) && <span class="pill-pick glass ro">{p.dept || 'No Dept'}</span>}
-        {p.role === 'admin' && <span class="admin-note">Every department · No MGMT tasks</span>}
         {!boss(p) && <span class="sees" aria-label={`Sees ${(p.sees || []).join(', ') || 'no departments'}`}>Sees
           {HUB_DEPTS.map(d => <span key={d} class={`sees-chip${(p.sees || []).includes(d) ? ' on' : ''}`}>{d}</span>)}</span>}
         {!boss(p) && <span class="dept-view"><span class="switch" role="switch" aria-checked={!!p.deptView}
