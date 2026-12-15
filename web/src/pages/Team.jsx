@@ -1,10 +1,11 @@
 // Team (Managers only, from the account menu): who's on it, with roles, departments and photos, as in the Universal
 // Team Hub's Team Members.
 // Managers are the admins (they approve lessons and change settings); everyone in TC is in the TC list.
-// Owner 2026-11-13: once the Team Hub is connected (me.team_from_hub) the team follows the hub on its own (the engine
-// reads it at most every 10 minutes) and this page only shows it, with Login As User. Owner 2026-12-14: the whole team,
-// laid out as the hub's Team Members (Managers, Admins, each department, No Department; role, department, the
-// departments each person sees and Dept View), read-only, without the hub's company chips. An Admin has a Manager's
+// Owner 2026-11-13: once the Team Hub is connected (me.team_from_hub) the team follows the hub and this only shows it,
+// with Login As User. Owner 2026-12-15: it changes only when the hub's Team Members change (the hub tells the engine,
+// POST /v1/hub/team) or when the owner presses Refresh From Hub; no timed reads. It is the hub's Team Members dialog
+// exactly (Managers, Admins, each department, No Department; role, department, the departments each person sees and
+// Dept View), read-only, without the hub's company chips; only the owner sees when it was last refreshed and by whom. An Admin has a Manager's
 // powers here and may Login As Team Leaders and Members. Without the hub (local work) it is edited here and saved
 // through the engine (PUT /v1/team).
 import { useEffect, useState } from 'preact/hooks';
@@ -12,7 +13,7 @@ import { api } from '../api.js';
 import { signInWithToken } from '../firebase.js';
 import { go } from '../router.js';
 import { useDeals, useSettings } from '../data.js';
-import { Icon, Menu, Modal, PageTitle, Spinner, Stat, initials, useMenu, useToast } from '../ui.jsx';
+import { Icon, Menu, Modal, Spinner, initials, useMenu, useToast } from '../ui.jsx';
 
 const ROLE = { manager: 'Manager', lead: 'Team Leader', member: 'Member' };
 const HUB_ROLE = { manager: 'Manager', admin: 'Admin', lead: 'Team Leader', member: 'Member' };
@@ -100,26 +101,39 @@ function Row({ p, admin, onEdit, onRemove, onLoginAs }) {
 }
 
 // One person as the hub's Team Members shows them, read-only (the hub is where they change).
+const Chevron = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+  stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>;
 function HubRow({ p, onLoginAs }) {
   return (
-    <div class="team-row hub-row">
-      <div class="team-who">
-        <Avatar person={p} />
-        <div class="team-name"><b>{p.name}</b><span>{p.email}</span>
-          {onLoginAs && <button type="button" class="btn glass pill sm team-login" title={`See the app as ${p.name} sees it`}
-            onClick={onLoginAs}><Icon name="users" /> Login As User</button>}</div>
+    <div class="tm-row">
+      <div class="tm-who">
+        <span class="tm-av">{initials(p.name || p.email)}{p.photo && <img src={p.photo} alt="" />}</span>
+        <div class="tm-id">
+          <span class="tm-name">{p.name}</span>
+          <span class="tm-mail">{p.email}</span>
+          {onLoginAs && <button type="button" class="tm-login" title="Sign in as this person to see and work in the app from their view"
+            onClick={onLoginAs}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" /></svg>Login As User</button>}
+        </div>
       </div>
-      <div class="hub-fields">
-        <span class="pill-pick glass ro">{HUB_ROLE[p.role] || 'Member'}</span>
-        {!boss(p) && <span class="pill-pick glass ro">{p.dept || 'No Dept'}</span>}
-        {!boss(p) && <span class="sees" aria-label={`Sees ${(p.sees || []).join(', ') || 'no departments'}`}>Sees
-          {HUB_DEPTS.map(d => <span key={d} class={`sees-chip${(p.sees || []).includes(d) ? ' on' : ''}`}>{d}</span>)}</span>}
-        {!boss(p) && <span class="dept-view"><span class="switch" role="switch" aria-checked={!!p.deptView}
-          aria-disabled="true" aria-label="Dept View" />Dept View</span>}
-      </div>
+      <span class="tm-pick" aria-label="Role"><span>{HUB_ROLE[p.role] || 'Member'}</span><Chevron /></span>
+      {!boss(p) && <>
+        <span class="tm-pick" aria-label="Main department"><span>{p.dept || 'No Dept'}</span><Chevron /></span>
+        <span class="tm-sees" role="group" aria-label="Departments they see in Team" title="Departments they see in Team">
+          <span>Sees</span>{HUB_DEPTS.map(d => <span key={d} class={`tm-chip${(p.sees || []).includes(d) ? ' on' : ''}`}>{d}</span>)}</span>
+        <span class="tm-dv" role="switch" aria-checked={!!p.deptView} aria-disabled="true"
+          title="Show their departments' tasks in Team, as well as their own"><span class={`tm-track${p.deptView ? ' on' : ''}`} />Dept View</span>
+      </>}
     </div>
   );
 }
+
+// "Tue 12/15/2026 9:12 AM EST", in Eastern time.
+const ET = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: '2-digit', day: '2-digit',
+  year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+export const whenEt = v => { const d = new Date(v); if (isNaN(d)) return '';
+  const o = Object.fromEntries(ET.formatToParts(d).map(x => [x.type, x.value]));
+  return `${o.weekday} ${o.month}/${o.day}/${o.year} ${o.hour}:${o.minute} ${o.dayPeriod} ${o.timeZoneName}`; };
 
 // Move Deals To Another TC (Managers; owner 2026-12-13): each deal keeps its TC's name as text, so when someone's
 // name changes (the team follows the hub) or they hand their deals over, their deals move to someone on the team here.
@@ -177,7 +191,7 @@ function MoveDeals({ team, tcs }) {
   );
 }
 
-export function Team({ me }) {
+export function Team({ me, onClose }) {
   const toast = useToast();
   const s = useSettings();
   const fromHub = !!me?.team_from_hub;
@@ -188,6 +202,11 @@ export function Team({ me }) {
   const [busy, setBusy] = useState(false);
   const [loginAs, setLoginAs] = useState(null);  // the person the owner is about to view as
   const [switching, setSwitching] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    const k = e => { if (e.key === 'Escape' && !loginAs) onClose(); };
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
+  }, [loginAs]);
   useEffect(() => {
     if (draft || !s || !me) return;
     const first = me.email.split('@')[0].split(/[._-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -202,11 +221,33 @@ export function Team({ me }) {
       const { token } = await api.loginAs(loginAs.email);
       await signInWithToken(token);
       toast(`Now viewing the Title Commitment & Lien Agent as ${loginAs.name}.`);
-      setLoginAs(null); go('');
+      setLoginAs(null); onClose(); go('');
     } catch (e) { toast(e.message, true); } finally { setSwitching(false); }
   };
-  if (me && !me.admin) return <section class="empty"><h3>Managers only</h3><p>Ask a manager to change the team.</p></section>;
-  if (!draft) return <p class="lede"><Spinner /> Loading the team…</p>;
+  const refresh = async () => {
+    setRefreshing(true);
+    try { const r = await api.refreshTeam(); toast(r.changed ? `Team refreshed from the hub: ${r.people} people.` : 'Team refreshed: no changes in the hub.'); }
+    catch (e) { toast(e.message, true); } finally { setRefreshing(false); }
+  };
+  const shell = (body, foot) => (
+    <>
+      <div class="tm-scrim" onClick={onClose} />
+      <div class="tm-dialog" role="dialog" aria-label="Team Members">
+        <div class="tm-head">
+          <div><h2>Team Members</h2>
+            <p>Roles, main department, the departments each person sees in Team and the department toggle.</p></div>
+          <button type="button" class="tm-x" title="Close" aria-label="Close" onClick={onClose}><svg width="16" height="16"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+        </div>
+        <div class="tm-body">{body}</div>
+        <div class="tm-foot">{foot}</div>
+      </div>
+      {loginAs && <LoginAsModal who={loginAs} busy={switching} onClose={() => setLoginAs(null)} onGo={goLoginAs} />}
+    </>
+  );
+  const close = <button type="button" class="tm-close" onClick={onClose}>Close</button>;
+  if (me && !me.admin) return shell(<p class="lede">Managers only. Ask a manager to change the team.</p>, close);
+  if (!draft) return shell(<p class="lede"><Spinner /> Loading the team…</p>, close);
   const dirty = !saved || key(draft) !== key(saved);
   const edit = (email, x) => setDraft(d => d.map(p => (p.email === email ? { ...p, ...x } : p)));
   const add = () => {
@@ -228,43 +269,26 @@ export function Team({ me }) {
     const groups = [['Managers', draft.filter(p => p.role === 'manager')], ['Admins', draft.filter(p => p.role === 'admin')],
       ...HUB_DEPTS.map(d => [d, draft.filter(p => !boss(p) && p.dept === d)]),
       ['No Department', draft.filter(p => !boss(p) && !HUB_DEPTS.includes(p.dept))]].filter(([, rows]) => rows.length);
-    return (
-      <>
-        <PageTitle>Team <span class="accent">Members</span></PageTitle>
-        <div class="line-stats center">
-          <Stat value={draft.filter(p => p.role === 'manager').length} label="Managers" />
-          <Stat value={draft.filter(p => p.role === 'admin').length} label="Admins" />
-          <Stat value={draft.filter(p => p.dept === 'TC').length} label="In TC" />
-          <Stat value={draft.length} label="People" />
-        </div>
-        <div class="note">The team comes from the Universal Team Hub, exactly as its Team Members shows it: roles,
-          departments, the departments each person sees and Dept View. Add, remove or change people there (your photo →
-          Team Members); changes show here within 10 minutes. Managers and Admins manage this app; the TC list on Analyze
-          is everyone in TC. <a href="https://hub.totalchb.com" target="_blank" rel="noopener">Open the Team Hub</a></div>
+    const last = s?.team_refresh;
+    return shell(<>
         {groups.map(([label, rows]) => (
-          <section key={label} class="card team-group">
-            <div class="eyebrow">{label}</div>
+          <div key={label}>
+            <div class="tm-group">{label}</div>
             {rows.map(p => <HubRow key={p.email} p={p} onLoginAs={canLogin(p) ? () => setLoginAs(p) : null} />)}
-          </section>))}
+          </div>))}
         <MoveDeals team={saved || []} tcs={s?.tcs} />
-        {loginAs && <LoginAsModal who={loginAs} busy={switching} onClose={() => setLoginAs(null)} onGo={goLoginAs} />}
-      </>
-    );
+      </>, <>
+        {me?.team_owner && <span class="tm-last">{last?.at ? `Last refreshed ${whenEt(last.at)} by ${last.by}` : 'Not refreshed yet'}</span>}
+        {close}
+        {me?.team_owner && <button type="button" class="tm-refresh" disabled={refreshing} onClick={refresh}>
+          {refreshing ? 'Refreshing…' : 'Refresh From Hub'}</button>}
+      </>);
   }
   const groups = [['Managers', draft.filter(p => p.role === 'manager')],
     ['TC', draft.filter(p => p.role !== 'manager' && p.dept === 'TC').sort(by)],
     ['No Department', draft.filter(p => p.role !== 'manager' && p.dept !== 'TC').sort(by)]].filter(([, rows]) => rows.length);
-  return (
+  return shell(
     <>
-      <PageTitle>The <span class="accent">Team</span></PageTitle>
-      <div class="line-stats center">
-        <Stat value={draft.filter(p => p.role === 'manager').length} label="Managers" />
-        <Stat value={draft.filter(p => p.dept === 'TC').length} label="In TC" />
-      </div>
-
-      {fromHub && <div class="note">The team comes from the Universal Team Hub: its Managers and the TC department,
-        with their roles and photos. Change people there (your photo → Team Members); changes show here within
-        10 minutes. <a href="https://hub.totalchb.com" target="_blank" rel="noopener">Open the Team Hub</a></div>}
       {!fromHub && !saved && <div class="note">No team saved yet. Add the Managers and the TC department below, then Save Changes.</div>}
 
       {admin && (
@@ -286,19 +310,11 @@ export function Team({ me }) {
             onLoginAs={canLogin(p) ? () => setLoginAs(p) : null} />)}
         </section>))}
 
-      {admin && (
-        <div class="toolbar">
-          <button class="btn primary pill" onClick={save} disabled={busy || !dirty}>{busy ? <Spinner /> : <Icon name="check" />} Save Changes</button>
-          <button class="btn ghost pill" disabled={busy || !dirty || !saved}
-            onClick={() => setDraft(JSON.parse(JSON.stringify(saved)))}>Cancel</button>
-          <span class="row-sub">Saving sets who the admins are (the managers) and the TC list on Analyze.</span>
-        </div>)}
-
       {me?.admin && <MoveDeals team={saved || []} tcs={s?.tcs} />}
-
-      {loginAs && <LoginAsModal who={loginAs} busy={switching} onClose={() => setLoginAs(null)} onGo={goLoginAs} />}
-    </>
-  );
+    </>, <>
+      {close}
+      {admin && <button type="button" class="tm-refresh" onClick={save} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save Changes'}</button>}
+    </>);
 }
 
 function LoginAsModal({ who, busy, onClose, onGo }) {

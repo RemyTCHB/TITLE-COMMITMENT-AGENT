@@ -107,7 +107,7 @@ const themeOptions = words => [
 
 // The photo and its menu: you, then My Settings, Team Members (managers), Help, Sign Out. Only once signed in, so the
 // team (for your name, photo and department) loads with your sign-in.
-function Account({ user, me, onHelp, theme, setTheme, online, onOnline }) {
+function Account({ user, me, onHelp, onTeam, theme, setTheme, online, onOnline }) {
   const menu = useMenu();
   const photo = useRef(null);
   const s = useSettings();
@@ -137,7 +137,7 @@ function Account({ user, me, onHelp, theme, setTheme, online, onOnline }) {
           <button class="acct-online" onClick={open(() => onOnline(photo.current))}><Icon name="online" />
             <span>Who's Online</span><span class="count">{online.length}</span></button>)}
         <button onClick={open(() => go('settings'))}><Icon name="settings" /> My Settings</button>
-        {me?.admin && <button onClick={open(() => go('team'))}><Icon name="users" /> Team Members</button>}
+        {me?.admin && <button onClick={open(onTeam)}><Icon name="users" /> Team Members</button>}
         <button onClick={open(onHelp)}><Icon name="help" /> Help</button>
         <button onClick={open(() => setLeaving(true))}><Icon name="out" /> Sign Out</button>
       </Menu>
@@ -177,7 +177,7 @@ function ViewingAs({ user, me }) {
   );
 }
 
-export function Header({ user, me, page, onHelp, compact, headRef }) {
+export function Header({ user, me, page, onHelp, onTeam, compact, headRef }) {
   const [theme, setTheme] = useTheme();
   const online = useOnline();
   const active = useMenu();
@@ -202,7 +202,7 @@ export function Header({ user, me, page, onHelp, compact, headRef }) {
               aria-haspopup="true" aria-label={`Active: ${online.length} online now`}>
               <span class="dot live" /><span>Active</span><span class="count">{online.length}</span></button>)}
           <Seg cls="glass dark-on theme" label="Theme" value={theme} onChange={setTheme} options={themeOptions(false)} />
-          {user && <Account user={user} me={me} onHelp={onHelp} theme={theme} setTheme={setTheme} online={online}
+          {user && <Account user={user} me={me} onHelp={onHelp} onTeam={onTeam} theme={theme} setTheme={setTheme} online={online}
             onOnline={openOnline} />}
         </div>
       </div>

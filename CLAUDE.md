@@ -63,9 +63,12 @@ sync when a rule changes. (The first Streamlit version and its Neon database wer
 - Team (owner 2026-10-30; Managers only, from the account menu): `settings/team` (name, email, role manager / lead /
   member, dept TC, a photo as a small data: URL or the hub's photo URL), with `admins` (the managers) and `tcs`
   (everyone in TC). **Owner 2026-11-13: the team follows the hub**, as TC Checklist's names do: the engine reads the
-  hub's Managers and TC department (`hub.team()`, `POST <hub>/team` with `{}`, signed with `HUB_SYNC_SECRET`) at most
-  every 10 minutes on sign-in checks and in the morning task (`sync_team` in `engine/main.py`), and saves it only when
-  it changed (recorded by "Universal Team Hub"). An unreachable hub, or an answer with no managers, keeps the team as
+  hub's team (`hub.team()`, `POST <hub>/team`, signed with `HUB_SYNC_SECRET`). **Owner 2026-12-15: no timed
+  refreshes.** The team changes only when the hub pushes it after its Team Members change (`POST /v1/hub/team`,
+  signed with `HUB_SYNC_SECRET`; the hub's `api/_lib/hubops/team-push.js`) or when the owner (`LOGIN_AS_OWNER`, not
+  during Login As) clicks Refresh From Hub (`POST /v1/team/refresh`). `take_team` saves it only when it changed
+  (recorded by "Universal Team Hub") and always records `settings/team_refresh` {at, by}, which only the owner sees
+  ("Last refreshed … by …"; `/v1/me` `team_owner`). An unreachable hub, or a team with no managers, keeps the team as
   it was. Team Members only shows the team then (plus Login As User); `PUT /v1/team` answers 409 while the hub is
   connected and is used only without it (local work, tests). Names and emails live only in the database, never in
   this public repository. **Owner 2026-12-14: the whole hub team** (`{"all": true}`): Team Members is the hub's own

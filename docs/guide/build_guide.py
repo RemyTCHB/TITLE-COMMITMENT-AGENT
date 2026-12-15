@@ -913,16 +913,16 @@ def story(reader: str) -> list:
     if reader != "manager":
         return s
     s += [CondPageBreak(4.5 * inch), P("Team (Managers only)", "h2"),
-          P("The team comes from the Universal Team Hub on its own: the hub's Managers and its TC department, with "
-            "their roles and photos. Managers are the admins; everyone in TC is in the TC list when you confirm a "
-            "deal. Open it from your photo, top right → <b>Team</b>, to see who's on it."),
+          P("The team comes from the Universal Team Hub: everyone on the hub's Team Members, laid out as the hub "
+            "shows it, with their roles and photos. Managers are the admins; everyone in TC is in the TC list when "
+            "you confirm a deal. Open it from your photo, top right → <b>Team</b>, to see who's on it."),
           shot("25-menu", "Your photo opens Settings, Team (Managers only), Help and Sign Out.", 0.5,
                crop=(0.6, 0.0, 0.86, 0.37))]
     s += [steps([
         "To add someone, change a role or department, or change a photo, do it in the <b>Universal Team Hub</b>: "
         "your photo → <b>Team Members</b>.",
-        "Within 10 minutes the team here follows: new people appear, roles change, and anyone removed from the hub's "
-        "Managers and TC leaves this team.",
+        "As soon as it's saved there, the hub tells this app and the team here follows: new people appear, roles "
+        "change, and anyone removed from the hub leaves this team. Nothing refreshes on a timer.",
         "Anyone else with a @totalchb.com account can still sign in, as a Member.",
     ])]
     s += [P("Someone's name changed, or they handed their deals over? Each deal keeps its TC's name, so at the bottom "

@@ -235,6 +235,11 @@ def test_team_rows_from_the_hub():
 
 
 def test_engine_team_follows_the_hub(monkeypatch):
+    """Owner 2026-12-15: the team changes only when the hub says its Team Members changed (POST /v1/hub/team, signed)
+    or when the owner presses Refresh From Hub; signing in never reads the hub."""
+    import json
+    from dataclasses import replace
+
     from tests.conftest import firestore_store
     from tests.test_engine import h, verify
 
@@ -253,14 +258,30 @@ def test_engine_team_follows_the_hub(monkeypatch):
               {"name": "Pat Tc", "email": "pat.tc@totalchb.com", "role": "member", "dept": "TC", "photo": ""}]
     asked = []
     monkeypatch.setattr(hub, "team", lambda _s: asked.append(1) or answer)
-    client = TestClient(create_app(Engine(secrets=SECRETS, store=store, llm=demo.scripted_llm, verify=verify)))
+    secrets = replace(SECRETS, login_as_owner="owner@totalchb.com")
+    client = TestClient(create_app(Engine(secrets=secrets, store=store, llm=demo.scripted_llm, verify=verify)))
     me = client.get("/v1/me", headers=h("tc")).json()
-    assert me["role"] == "member" and not me["admin"] and me["team_from_hub"] is True  # the hub says Member now
+    assert me["admin"] is True and me["team_from_hub"] is True and not me["team_owner"] and not asked  # no reads
+
+    body = json.dumps({"event": "team", "by": "Sample Boss", "people": answer}).encode()
+    assert client.post("/v1/hub/team", content=body, headers=hub.signed_headers("wrong", body)).status_code == 401
+    r = client.post("/v1/hub/team", content=body, headers=hub.signed_headers("s3cret", body))
+    assert r.status_code == 200 and r.json()["changed"] is True
+    me = client.get("/v1/me", headers=h("tc")).json()
+    assert me["role"] == "member" and not me["admin"]  # the hub says Member now
     s = store.get_settings()
     assert [p["email"] for p in s["team"]] == ["boss@totalchb.com", "owner@totalchb.com", "pat.tc@totalchb.com"]
     assert s["admins"] == ["boss@totalchb.com"] and s["tcs"] == ["Owner Lead", "Pat Tc"]
-    assert client.get("/v1/me", headers=h("owner")).json()["role"] == "lead"
-    assert len(asked) == 1  # read at most every 10 minutes
+    assert s["team_refresh"]["by"] == "Sample Boss" and s["team_refresh"]["at"]
+    assert client.get("/v1/me", headers=h("owner")).json()["role"] == "lead" and not asked
+
+    # Refresh From Hub: the owner only
+    assert client.post("/v1/team/refresh", headers=h("tc")).status_code == 403
+    r = client.post("/v1/team/refresh", headers=h("owner"))
+    assert r.status_code == 200 and r.json()["changed"] is False and asked == [1]
+    assert store.get_settings()["team_refresh"]["by"] == "Owner Lead"
+    assert client.get("/v1/me", headers=h("owner")).json()["team_owner"] is True
+
     # with the hub connected, the team isn't changed here
     team = [{"name": "Owner Lead", "email": "owner@totalchb.com", "role": "manager"}]
     r = client.put("/v1/team", json={"people": team}, headers=h("tc"))
@@ -271,23 +292,32 @@ def test_engine_team_follows_the_hub(monkeypatch):
 
 
 def test_engine_team_kept_when_the_hub_is_down_or_has_no_managers(monkeypatch):
+    import json
+    from dataclasses import replace
+
     from tests.conftest import firestore_store
     from tests.test_engine import h, verify
 
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    import engine.main as em
     from engine.main import Engine, create_app
     from titleagent import demo
 
     store = firestore_store()
     kept = [{"name": "Pat Tc", "email": "pat.tc@totalchb.com", "role": "manager", "dept": "", "photo": ""}]
     store.set_setting("team", kept, by="test")
-    store.set_setting("admins", ["pat.tc@totalchb.com"], by="test")
-    client = TestClient(create_app(Engine(secrets=SECRETS, store=store, llm=demo.scripted_llm, verify=verify)))
-    assert client.get("/v1/me", headers=h("tc")).json()["admin"] is True  # unreachable (the stand-in): kept
-    monkeypatch.setattr(em, "TEAM_EVERY", 0)
-    monkeypatch.setattr(hub, "team", lambda _s: [{"name": "Lone", "email": "lone@totalchb.com", "role": "member"}])
-    assert client.get("/v1/me", headers=h("tc")).json()["admin"] is True  # no managers in the answer: kept
-    assert store.get_settings()["team"] == kept
+    store.set_setting("admins", ["pat.tc@totalchb.com", "owner@totalchb.com"], by="test")
+    secrets = replace(SECRETS, login_as_owner="owner@totalchb.com")
+    client = TestClient(create_app(Engine(secrets=secrets, store=store, llm=demo.scripted_llm, verify=verify)))
+
+    def down(_s):
+        raise hub.HubTeamError("down")
+    monkeypatch.setattr(hub, "team", down)
+    assert client.post("/v1/team/refresh", headers=h("owner")).status_code == 502  # unreachable: kept
+    lone = [{"name": "Lone", "email": "lone@totalchb.com", "role": "member"}]
+    monkeypatch.setattr(hub, "team", lambda _s: lone)
+    assert client.post("/v1/team/refresh", headers=h("owner")).status_code == 502  # no managers in the answer: kept
+    body = json.dumps({"people": lone}).encode()
+    assert client.post("/v1/hub/team", content=body, headers=hub.signed_headers("s3cret", body)).status_code == 400
+    assert store.get_settings()["team"] == kept and "team_refresh" not in store.get_settings()

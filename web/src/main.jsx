@@ -39,6 +39,7 @@ function App() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [help, setHelp] = useState(false);  // the Help panel, as in the hub
+  const [team, setTeam] = useState(false);  // Team Members, the hub's dialog (owner 2026-12-15)
   const [compact, setCompact] = useState(false);  // the header slims once the page scrolls
   const route = useRoute();
   const bg = useRef(null), head = useRef(null);
@@ -77,23 +78,24 @@ function App() {
   };
   const [page, arg, sub] = route;
   useEffect(() => { if (page === 'help') { setHelp(true); go(''); } }, [page]);  // old #/help links open the panel
+  useEffect(() => { if (page === 'team') { setTeam(true); go(''); } }, [page]);  // so do #/team links
   useEffect(() => (user ? watchConnection() : undefined), [user]);  // the Live clock's connection state
   useEffect(() => (user ? startPresence() : undefined), [user?.uid]);  // who's online (the Active pill)
   return (
     <ToastHost>
       <canvas ref={bg} class="aurora" aria-hidden="true" />
-      <Header user={user} me={me} page={page} onHelp={() => setHelp(true)} compact={compact} headRef={head} />
+      <Header user={user} me={me} page={page} onHelp={() => setHelp(true)} onTeam={() => setTeam(true)} compact={compact} headRef={head} />
       <main class="main">
         {user === undefined ? <p class="lede" style="text-align:center"><Spinner /></p>
           : !user ? <Gate error={error} busy={busy} onSignIn={doSignIn} />
             : page === 'deal' ? <Deal key={arg} id={arg} me={me} />
               : page === 'analyze' ? <Analyze arg={arg} sub={sub} />
                   : page === 'knowledge' ? <Knowledge me={me} />
-                    : page === 'team' ? <Team me={me} />
                       : page === 'settings' ? <Settings me={me} onHelp={() => setHelp(true)} />
                         : <Deals />}
       </main>
       {user && help && <HelpPanel me={me} onClose={() => setHelp(false)} />}
+      {user && team && <Team me={me} onClose={() => setTeam(false)} />}
     </ToastHost>
   );
 }

@@ -15,6 +15,7 @@ Firestore for the current step, and gets the result in the response (Cloud Run t
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 import os
 import re
@@ -39,7 +40,6 @@ from titleagent.models import STATUSES
 from titleagent.storage import open_store
 
 log = logging.getLogger("engine")
-TEAM_EVERY = 600  # seconds between reads of the hub's team (as TC Checklist's 10 minutes)
 
 
 def team_key(t) -> list:
@@ -242,7 +242,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                if o.strip()]
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"],
                        expose_headers=["Content-Disposition", "X-Drive-Copy", "X-Drive-Note"])
-    state = {"engine": engine, "team_at": 0.0, "pw_fails": {}}
+    state = {"engine": engine, "pw_fails": {}}
 
     def eng() -> Engine:
         if state["engine"] is None:
@@ -257,27 +257,22 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         e.store.set_setting("tcs", [p["name"] for p in tc if p["role"] == "lead"]
                             + [p["name"] for p in tc if p["role"] != "lead"], by=by)
 
-    def sync_team(e: Engine, force: bool = False) -> str:
-        """The team follows the Universal Team Hub (owner 2026-11-13; the whole team since 2026-12-14), read at most
-        every TEAM_EVERY seconds (on sign-in checks and the morning task) and saved only when something changed.
-        Unreachable hub or no managers in its answer: the team stays as it was. Logs counts only."""
-        if not e.secrets.has_hub or (not force and time.time() - state["team_at"] < TEAM_EVERY):
-            return "skipped"
-        state["team_at"] = time.time()
+    def take_team(e: Engine, people: list[dict], by: str) -> str:
+        """Saves the hub's team (owner 2026-12-15: only when the hub says it changed, POST /v1/hub/team, or when the
+        owner presses Refresh From Hub; no timed reads). Saved only when something changed; the refresh itself (when
+        and who) is always recorded for the owner's line on Team Members. No managers in the answer: the team stays
+        as it was. Logs counts only."""
         s = e.secrets
-        try:
-            rows = hub.team_rows(hub.team(s), lambda m: email_allowed(m, s.allowed_emails, s.allowed_domains))
-        except Exception as exc:
-            log.warning("team from the hub: %s", type(exc).__name__)
-            return "failed"
+        rows = hub.team_rows(people, lambda m: email_allowed(m, s.allowed_emails, s.allowed_domains))
         if not any(p["role"] == "manager" for p in rows):
             log.warning("team from the hub: no managers in the answer, kept as it was")
             return "failed"
-        if team_key(e.store.get_settings().get("team")) == team_key(rows):
-            return "same"
-        save_team(e, rows, by="Universal Team Hub")
-        log.info("team from the hub: %d people, %d managers", len(rows), sum(p["role"] == "manager" for p in rows))
-        return "changed"
+        same = team_key(e.store.get_settings().get("team")) == team_key(rows)
+        if not same:
+            save_team(e, rows, by="Universal Team Hub")
+            log.info("team from the hub: %d people, %d managers", len(rows), sum(p["role"] == "manager" for p in rows))
+        e.store.set_setting("team_refresh", {"at": datetime.now(UTC).isoformat(), "by": by}, by="Universal Team Hub")
+        return "same" if same else "changed"
 
     def user(authorization: str = Header(default=""), e: Engine = Depends(eng)) -> User:
         token = authorization.removeprefix("Bearer ").strip()
@@ -292,7 +287,6 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         if not (claims.get("email_verified") and email_allowed(email, s.allowed_emails, s.allowed_domains)):
             raise HTTPException(403, f"{email or 'This account'} doesn't have access to the Title Commitment & Lien "
                                      "Agent.")
-        sync_team(e)
         settings = e.store.get_settings()
         admins = [a.strip().lower() for a in settings.get("admins", []) if a.strip()]
         is_admin = not admins or email in admins
@@ -404,7 +398,27 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         owner = e.secrets.login_as_owner
         return {"email": u.email, "admin": u.admin, "role": u.role, "can": u.can, "imp": u.imp,
                 "login_as": bool(e.accounts and not u.imp and ((owner and u.email == owner) or u.role == "admin")),
-                "team_from_hub": e.secrets.has_hub}
+                "team_from_hub": e.secrets.has_hub,
+                "team_owner": bool(owner and u.email == owner and not u.imp)}
+
+    @app.post("/v1/team/refresh")
+    def refresh_team(u: User = Depends(user), e: Engine = Depends(eng)):
+        """Team Members → Refresh From Hub: only the owner (owner 2026-12-15), never from a Login As sign-in."""
+        owner = e.secrets.login_as_owner
+        if not (owner and u.email == owner and not u.imp):
+            raise HTTPException(403, "Only the owner can refresh the team.")
+        if not e.secrets.has_hub:
+            raise HTTPException(409, "The Team Hub isn't connected.")
+        try:
+            people = hub.team(e.secrets)
+        except hub.HubTeamError as exc:
+            log.warning("team refresh: %s", type(exc).__name__)
+            raise HTTPException(502, "The Team Hub didn't answer. Try again.") from exc
+        me_row = next((p for p in people if str(p.get("email") or "").lower() == u.email), {})
+        result = take_team(e, people, by=str(me_row.get("name") or u.email))
+        if result == "failed":
+            raise HTTPException(502, "The Team Hub sent a team with no Managers; the team was kept as it was.")
+        return {"ok": True, "changed": result == "changed", "people": len(e.store.get_settings().get("team") or [])}
 
     @app.post("/v1/deals/reassign-tc")
     def reassign_tc(body: ReassignIn, u: User = Depends(admin), e: Engine = Depends(eng)):
@@ -737,8 +751,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
             log.warning("morning: the email failed: %s", type(exc).__name__)
             raise HTTPException(500, "The email service failed; the next try sends it.") from exc
         counts = daily.hub_catch_up(e.store, e.secrets, hub.APP_URL)
-        team = sync_team(e, force=True)
-        log.info("morning: email %s; hub %s; team %s", result, counts, team)
+        log.info("morning: email %s; hub %s", result, counts)
         return {"email": result, "message": message, "hub": counts}
 
     # ---- the Universal Team Hub: blockers ticked or unticked there (signed with HUB_SYNC_SECRET, no sign-in)
@@ -756,6 +769,23 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         applied = hub.apply_updates(e.store, body.deal_id, [u.model_dump() for u in body.updates])
         log.info("hub: %d of %d blocker changes applied", applied, len(body.updates))
         return {"ok": True, "applied": applied}
+
+    # ---- the Universal Team Hub: its Team Members changed (signed with HUB_SYNC_SECRET, no sign-in; owner 2026-12-15)
+    @app.post("/v1/hub/team")
+    async def hub_team(request: Request, e: Engine = Depends(eng)):
+        raw = await request.body()
+        if not hub.verify(e.secrets.hub_secret, raw, request.headers.get("x-hub-timestamp"),
+                          request.headers.get("x-hub-signature")):
+            raise HTTPException(401, "Bad signature.")
+        try:
+            body = json.loads(raw)
+            people, by = list(body["people"]), " ".join(str(body.get("by") or "Universal Team Hub").split())[:80]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(400, "Not a team update.") from exc
+        result = take_team(e, [p for p in people if isinstance(p, dict)], by=by)
+        if result == "failed":
+            raise HTTPException(400, "No Managers in the team; kept as it was.")
+        return {"ok": True, "changed": result == "changed"}
 
     @app.post("/v1/deals/{deal_id}/feedback")
     def item_feedback(deal_id: int, body: ItemFeedbackIn, u: User = Depends(user), e: Engine = Depends(eng)):
@@ -811,7 +841,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         hub (sync_team). Also sets who the admins are (the managers) and the TC list (everyone in TC, leaders first)."""
         if e.secrets.has_hub:
             raise HTTPException(409, "The team comes from the Universal Team Hub: change people there (photo → Team "
-                                     "Members). Changes show here within 10 minutes.")
+                                     "Members). Changes show here as soon as they're saved there.")
         s, people, seen = e.secrets, [], set()
         for p in body.people:
             email = p.email.strip().lower()
