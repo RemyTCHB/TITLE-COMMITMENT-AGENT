@@ -2,6 +2,8 @@ import { render } from 'preact';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import './styles.css';
+import './kit/glass.css';  // the glass controls (docs/GLASS-UI.md): after the app's own styles
+import './kit/glass.js';
 import { api } from './api.js';
 import { startAurora } from './aurora.js';
 import { auth, signIn, signOutNow, teamAccount } from './firebase.js';

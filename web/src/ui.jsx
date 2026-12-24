@@ -40,10 +40,20 @@ export function Icon({ name, size = 16, stroke = 2 }) {
 
 export const Spinner = () => <span class="spin" aria-hidden="true" />;
 
+// ---------------------------------------------------------------- glass controls (docs/GLASS-UI.md)
+// A screen moved to the glass controls wraps itself in <GlassScreen>: inside it the shared pieces below (pill groups,
+// menus, the date picker, windows) take the kit's look (web/src/kit/glass.css), and plain fields, checkboxes and
+// title tips change on their own. The header stays as it is.
+export const GlassCtx = createContext(false);
+export function GlassScreen({ children }) {
+  return <GlassCtx.Provider value={true}><div class="glass" style="display:contents">{children}</div></GlassCtx.Provider>;
+}
+
 // ---------------------------------------------------------------- pill groups
 export function Seg({ options, value, onChange, label, cls = '' }) {
+  const glass = useContext(GlassCtx);
   return (
-    <div class={`seg ${cls}`} role="group" aria-label={label}>
+    <div class={`${glass ? 'g-tabs' : 'seg'} ${cls}`} role="group" aria-label={label}>
       {options.map(o => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}
           title={o.title} aria-label={o.label ? undefined : o.title}>
@@ -128,10 +138,12 @@ export function useMenu() {
 }
 
 export function Menu({ menu, children, label, cls = '', keepOpen = false }) {
+  const glass = useContext(GlassCtx);
   const box = useRef(null);
   useLayoutEffect(() => {  // keep it on screen
     const el = box.current;
     if (!el || !menu.at) return;
+    if (glass && el.showPopover && !el.matches(':popover-open')) el.showPopover();  // the top layer, above windows
     const r = el.getBoundingClientRect();
     if (r.bottom > window.innerHeight - 8) el.style.top = Math.max(8, menu.at.top - r.height - 48) + 'px';
   }, [menu.at]);
@@ -145,7 +157,8 @@ export function Menu({ menu, children, label, cls = '', keepOpen = false }) {
   return createPortal(  // on the page body, above the pinned header
     <>
       <div class="scrim" onClick={menu.close} />
-      <div class={`menu ${cls}`} ref={box} role={keepOpen ? 'dialog' : 'menu'} aria-label={label} style={menu.at}
+      <div class={`menu ${glass ? 'g-pop glass' : ''} ${cls}`} ref={box} role={keepOpen ? 'dialog' : 'menu'}
+        aria-label={label} style={menu.at} popover={glass ? 'manual' : undefined}
         onClick={keepOpen ? undefined : menu.close}>{children}</div>
     </>, document.body);
 }
@@ -165,6 +178,7 @@ export const timeText = hhmm => {
 };
 
 export function DatePicker({ menu, value, time, onSet, label = 'Due Date', title = '', setText = 'Set Due Date' }) {
+  const glass = useContext(GlassCtx);
   const withTime = time !== undefined;
   const start = value ? new Date(`${value}T12:00`) : new Date();
   const [view, setView] = useState({ y: start.getFullYear(), m: start.getMonth() });
@@ -216,16 +230,47 @@ export function DatePicker({ menu, value, time, onSet, label = 'Due Date', title
           <span>{timeText(hhmm)} ET</span>
         </div>)}
       <div class="dp-summary">{pick ? `${label.replace(' Date', '')} ${summary}${withTime ? `, ${timeText(hhmm)} ET` : ''}` : 'Pick a day on the calendar.'}</div>
-      <div class="dp-actions">
+      {glass ? <div class="g-actions">
+        {value && <button type="button" class="g-btn g-sm" onClick={() => done('', '')}>Remove</button>}
+        <button type="button" class="g-btn g-primary g-sm" style="flex:1" disabled={!pick}
+          onClick={() => done(pick, withTime ? hhmm : '')}>{setText}</button>
+      </div> : <div class="dp-actions">
         {value && <button type="button" class="dp-remove" onClick={() => done('', '')}>Remove</button>}
         <button type="button" class="dp-set" disabled={!pick} onClick={() => done(pick, withTime ? hhmm : '')}>{setText}</button>
-      </div>
+      </div>}
     </Menu>
   );
 }
 
 // ---------------------------------------------------------------- dialogs
-export function Modal({ title, children, onClose, wide }) {
+export function Modal(props) {
+  return useContext(GlassCtx) ? <GlassWindow {...props} /> : <PlainModal {...props} />;
+}
+
+// The kit's window: a real <dialog> opened with showModal(), so Escape, focus and the backdrop work as in the kit.
+function GlassWindow({ title, children, onClose, wide }) {
+  const box = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useLayoutEffect(() => {
+    const d = box.current;
+    d.showModal();
+    return () => d.open && d.close();
+  }, []);
+  const outside = e => {  // a click on the backdrop, not on the window's own padding
+    if (e.target !== e.currentTarget) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close.current();
+  };
+  return createPortal(
+    <dialog ref={box} class={`g-window glass win ${wide ? 'wide' : ''}`} aria-label={title}
+      onCancel={e => { e.preventDefault(); close.current(); }} onClick={outside}>
+      <h2>{title}</h2>
+      {children}
+    </dialog>, document.body);
+}
+
+function PlainModal({ title, children, onClose, wide }) {
   useEffect(() => {
     const key = e => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', key);

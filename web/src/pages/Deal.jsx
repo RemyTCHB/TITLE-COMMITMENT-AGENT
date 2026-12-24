@@ -7,7 +7,7 @@ import { api, jobId } from '../api.js';
 import { DONE, PRIORITY, PRIORITY_ORDER, STATUSES, getDealOrder, isOpen, useDeal, useDeals, useItems, useJob, useLatestRun } from '../data.js';
 import { db, storage } from '../firebase.js';
 import { go } from '../router.js';
-import { Bar, DatePicker, Icon, Menu, Modal, Ring, Seg, Spinner, Stat, daysUntil, fmtDate, money, timeText, useMenu, useToast, when } from '../ui.jsx';
+import { Bar, DatePicker, GlassScreen, Icon, Menu, Modal, Ring, Seg, Spinner, Stat, daysUntil, fmtDate, money, timeText, useMenu, useToast, when } from '../ui.jsx';
 
 const STATUS_CLS = { Open: 's-open', Ordered: 's-ordered', Received: 's-received', Cleared: 's-cleared', Waived: 's-waived' };
 const PROOF = { true: '✓', false: '✗' };
@@ -23,7 +23,7 @@ function MoveMenu({ menu, item, onMove }) {
     <Menu menu={menu} label="Move to another section">
       <div class="label">Move To</div>
       {PRIORITY_ORDER.map(p => (
-        <button key={p} role="menuitemradio" aria-selected={p === item.priority} disabled={p === item.priority}
+        <button class="g-item" key={p} role="menuitemradio" aria-selected={p === item.priority} disabled={p === item.priority}
           onClick={() => onMove(p)}>
           <span class={`dot-p p-${p}`} />{PRIORITY[p]}{p === item.priority && <span class="menu-note">Now</span>}
           {p !== item.priority && item.moved_from === p && <span class="menu-note">The Agent's Pick</span>}
@@ -70,7 +70,7 @@ function ItemCard({ item, deal, open, onToggle, onChange }) {
           </button>
           <Menu menu={status} label="Status">
             {STATUSES.map(s => (
-              <button key={s} role="menuitemradio" aria-selected={s === item.status} onClick={() => onChange({ status: s })}>
+              <button class="g-item" key={s} role="menuitemradio" aria-selected={s === item.status} onClick={() => onChange({ status: s })}>
                 <span class={`status ${STATUS_CLS[s]}`} style="cursor:inherit">{s}</span>
               </button>))}
           </Menu>
@@ -110,11 +110,11 @@ function ItemCard({ item, deal, open, onToggle, onChange }) {
             </div>))}
           <label class="field">
             <span>Notes</span>
-            <textarea class="input" rows={2} value={notes} placeholder="e.g. Payoff requested from servicer 10/26"
+            <textarea rows={2} value={notes} placeholder="e.g. Payoff requested from servicer 10/26"
               onInput={e => setNotes(e.currentTarget.value)} />
           </label>
           <div class="toolbar">
-            <button class="btn sm secondary pill" disabled={notes === (item.notes || '')}
+            <button class="g-btn g-indigo g-sm g-pill" disabled={notes === (item.notes || '')}
               onClick={() => onChange({ notes })}>Save Notes</button>
             <span class="spacer" />
             <ItemFeedback deal={deal} item={item} />
@@ -138,8 +138,8 @@ function ItemFeedback({ deal, item }) {
     <>
       <button class="link-btn" onClick={menu.open}><Icon name="flag" /> Feedback</button>
       <Menu menu={menu} label="Feedback on this item">
-        <button onClick={() => send('not_needed')}>Not Needed On This Deal</button>
-        <button onClick={() => send('wrong')}>Wrong Information</button>
+        <button class="g-item" onClick={() => send('not_needed')}>Not Needed On This Deal</button>
+        <button class="g-item" onClick={() => send('wrong')}>Wrong Information</button>
       </Menu>
     </>
   );
@@ -181,18 +181,18 @@ function ExportDialog({ deal, items, onClose }) {
         { value: 'blockers', label: 'Closing Blockers Only', n: counts.blockers }]} />
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
         {[['pdf', 'PDF'], ['docx', 'Word'], ['xlsx', 'Excel'], ['csv', 'CSV']].map(([f, label]) => (
-          <button key={f} class="btn glass pill" disabled={!!busy}
+          <button key={f} class="g-btn g-pill" disabled={!!busy}
             onClick={() => download(f)}>
             {busy === f ? <Spinner /> : <Icon name="download" />} {label}
           </button>))}
-        <button class="btn glass pill" disabled={!!busy} onClick={() => google('sheet')}>
+        <button class="g-btn g-pill" disabled={!!busy} onClick={() => google('sheet')}>
           {busy === 'sheet' ? <Spinner /> : <Icon name="sheet" />} Google Sheets</button>
-        <button class="btn glass pill" disabled={!!busy} onClick={() => google('doc')}>
+        <button class="g-btn g-pill" disabled={!!busy} onClick={() => google('doc')}>
           {busy === 'doc' ? <Spinner /> : <Icon name="file" />} Google Docs</button>
       </div>
       <p class="row-sub" style="margin:0">Every export is also saved in the team's Google Drive folder, in a folder for its type, with the date and time in its name. Google Sheets and Docs go only there.</p>
       <p class="row-sub" style="margin:0">Exports contain names, addresses and loan numbers. Send them only to people on the deal.</p>
-      <div class="actions"><button class="btn ghost pill" onClick={onClose}>Done</button></div>
+      <div class="g-actions"><button class="g-btn g-pill" onClick={onClose}>Done</button></div>
     </Modal>
   );
 }
@@ -216,22 +216,22 @@ function MissingDialog({ deal, onClose }) {
         Feedback Inbox; once an admin approves it, the agent checks for it on every deal. (Found by the lien search?
         Use Add Lien Search Blocker instead.)</p>
       <label class="field"><span>What's Missing</span>
-        <input class="input" value={f.what} onInput={set('what')} placeholder="e.g. Final water bill / utility lien search" /></label>
+        <input value={f.what} onInput={set('what')} placeholder="e.g. Final water bill / utility lien search" /></label>
       <label class="field"><span>Where In The Document (Optional)</span>
-        <input class="input" value={f.where} onInput={set('where')} placeholder="e.g. B-II #10, page 9" /></label>
+        <input value={f.where} onInput={set('where')} placeholder="e.g. B-II #10, page 9" /></label>
       <label class="field"><span>Why It Would Stop Or Delay The Closing</span>
-        <textarea class="input" rows={3} value={f.why} onInput={set('why')}
+        <textarea rows={3} value={f.why} onInput={set('why')}
           placeholder="e.g. The city records unpaid water bills as a lien; title won't insure over it." /></label>
       <div class="field"><span>Priority</span>
         <Seg label="Priority" value={f.priority} onChange={v => setF({ ...f, priority: v })} options={
           PRIORITY_ORDER.map(p => ({ value: p, label: PRIORITY[p] }))} /></div>
       <label class="field"><span>Who Has To Provide It</span>
-        <input class="input" value={f.provided_by} onInput={set('provided_by')} /></label>
+        <input value={f.provided_by} onInput={set('provided_by')} /></label>
       <label style="display:flex;gap:10px;align-items:center;font-weight:600">
         <input type="checkbox" checked={f.add_to_list} onChange={set('add_to_list')} /> Add it to this deal's list now</label>
-      <div class="actions">
-        <button class="btn ghost pill" onClick={onClose}>Cancel</button>
-        <button class="btn primary pill" disabled={!f.what.trim() || busy} onClick={send}>
+      <div class="g-actions">
+        <button class="g-btn g-pill" onClick={onClose}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={!f.what.trim() || busy} onClick={send}>
           {busy && <Spinner />} Send Feedback</button>
       </div>
     </Modal>
@@ -255,15 +255,15 @@ function LienDialog({ deal, onClose }) {
       <p class="row-sub" style="margin:0">Something the lien search found that has to be cleared before closing. It's
         added to this deal's Closing Blockers and the Team Hub. It doesn't change what the agent learns.</p>
       <label class="field"><span>What The Lien Search Found</span>
-        <input class="input" value={f.what} onInput={set('what')} placeholder="e.g. Open code enforcement lien, City of Example" /></label>
+        <input value={f.what} onInput={set('what')} placeholder="e.g. Open code enforcement lien, City of Example" /></label>
       <label class="field"><span>What Has To Happen (Optional)</span>
-        <textarea class="input" rows={3} value={f.action} onInput={set('action')}
+        <textarea rows={3} value={f.action} onInput={set('action')}
           placeholder="e.g. Get the payoff from the city and a recorded release before closing." /></label>
       <label class="field"><span>Who Has To Provide It</span>
-        <input class="input" value={f.provided_by} onInput={set('provided_by')} /></label>
-      <div class="actions">
-        <button class="btn ghost pill" onClick={onClose}>Cancel</button>
-        <button class="btn primary pill" disabled={!f.what.trim() || busy} onClick={send}>
+        <input value={f.provided_by} onInput={set('provided_by')} /></label>
+      <div class="g-actions">
+        <button class="g-btn g-pill" onClick={onClose}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={!f.what.trim() || busy} onClick={send}>
           {busy ? <Spinner /> : <Icon name="plus" />} Add Blocker</button>
       </div>
     </Modal>
@@ -283,9 +283,9 @@ function RerunDialog({ deal, onClose }) {
       <p class="lede">Reads the latest commitment again with the latest team lessons. Statuses and notes are kept.
         It takes 1–3 minutes.</p>
       {job && <JobProgress id={job} />}
-      <div class="actions">
-        <button class="btn ghost pill" disabled={!!job} onClick={onClose}>Cancel</button>
-        <button class="btn primary pill" disabled={!!job} onClick={start}><Icon name="refresh" /> Re-run Review</button>
+      <div class="g-actions">
+        <button class="g-btn g-pill" disabled={!!job} onClick={onClose}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={!!job} onClick={start}><Icon name="refresh" /> Re-run Review</button>
       </div>
     </Modal>
   );
@@ -310,7 +310,7 @@ function Records({ deal }) {
       <h2 style="font-size:18px">Documents And Review History</h2>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         {docs.map(d => (
-          <button key={d.id} class="btn glass pill sm" onClick={() => open(d)}>
+          <button key={d.id} class="g-btn g-pill g-sm" onClick={() => open(d)}>
             <Icon name="file" /> {d.kind === 'contract' ? 'Contract' : 'Commitment'}: {d.filename}
           </button>))}
         {!docs.length && <span class="row-sub">No documents.</span>}
@@ -320,7 +320,7 @@ function Records({ deal }) {
           : deal.hub_synced_at ? <span class="row-sub"><span class="chip green">Team Hub</span> Closing Blockers sent {when(deal.hub_synced_at)}.</span>
           : null}
         <span class="spacer" />
-        <button class="btn outline sm" onClick={flip}>{deal.status === 'open' ? 'Mark Deal Closed' : 'Reopen Deal'}</button>
+        <button class="g-btn g-sm" onClick={flip}>{deal.status === 'open' ? 'Mark Deal Closed' : 'Reopen Deal'}</button>
       </div>
     </section>
   );
@@ -411,7 +411,7 @@ export function Deal({ id, me }) {
       onChange={c => change(i, c)} />);
 
   return (
-    <>
+    <GlassScreen>
       <section class="hero">
         <div class="hero-text">
           <div class="eyebrow-row">
@@ -444,13 +444,13 @@ export function Deal({ id, me }) {
       {(analysis?.corrections || []).map((c, n) => <div key={n} class="note"><b>Second review:</b> {c}</div>)}
 
       <div class="card bar-card">
-        <button class="btn glass pill" onClick={() => setDialog('export')}><Icon name="download" /> Export List</button>
+        <button class="g-btn g-pill" onClick={() => setDialog('export')}><Icon name="download" /> Export List</button>
         {me?.can?.report_missing !== false && (
-          <button class="btn primary pill" onClick={() => setDialog('missing')}><Icon name="plus" /> Report Missing Item</button>)}
-        <button class="btn outline pill" onClick={() => setDialog('lien')}><Icon name="lien" /> Add Lien Search Blocker</button>
+          <button class="g-btn g-primary g-pill" onClick={() => setDialog('missing')}><Icon name="plus" /> Report Missing Item</button>)}
+        <button class="g-btn g-pill" onClick={() => setDialog('lien')}><Icon name="lien" /> Add Lien Search Blocker</button>
         <span style="flex:1" />
-        <button class="btn ghost pill" disabled={!run} onClick={() => setDialog('rerun')}><Icon name="refresh" /> Re-run</button>
-        <button class="btn ghost pill" onClick={() => go(`analyze/update/${deal.id}`)}><Icon name="upload" /> Updated Commitment</button>
+        <button class="g-btn g-pill" disabled={!run} onClick={() => setDialog('rerun')}><Icon name="refresh" /> Re-run</button>
+        <button class="g-btn g-pill" onClick={() => go(`analyze/update/${deal.id}`)}><Icon name="upload" /> Updated Commitment</button>
       </div>
 
       <div class="toolbar">
@@ -488,6 +488,6 @@ export function Deal({ id, me }) {
       {dialog === 'missing' && <MissingDialog deal={deal} onClose={() => setDialog('')} />}
       {dialog === 'rerun' && <RerunDialog deal={deal} onClose={() => setDialog('')} />}
       {dialog === 'lien' && <LienDialog deal={deal} onClose={() => setDialog('')} />}
-    </>
+    </GlassScreen>
   );
 }

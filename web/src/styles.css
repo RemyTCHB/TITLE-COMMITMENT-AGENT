@@ -869,3 +869,14 @@ span.person-chip { cursor: default; }
   .tm-foot { flex-wrap: wrap; }
   .tm-last { flex: 1 1 100%; }
 }
+
+/* ---------------------------------------------------------------- glass controls (docs/GLASS-UI.md)
+   The look is web/src/kit/glass.css, copied unchanged from the hub's kit. Only placement here: no colours. */
+.g-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.g-tabs::-webkit-scrollbar { display: none; }
+.g-tabs > * { flex: none; white-space: nowrap; }
+.g-tabs .n { font-family: var(--font-body); font-weight: 600; font-size: 13px; opacity: 0.7; }
+@media (max-width: 640px) { .g-tabs .lbl { display: none; } }
+.g-window.win[open] { display: flex; flex-direction: column; gap: 16px; }
+.g-window.win.wide { width: min(760px, calc(100vw - 24px)); }
+.g-window.win h2 { margin: 0; }
