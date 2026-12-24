@@ -14,6 +14,7 @@ Fonts: Baloo 2 and Nunito Sans (SIL Open Font License), the same as the app.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 from datetime import date
@@ -152,7 +153,7 @@ def Para(text: str, style: ParagraphStyle, **kw) -> Paragraph:
 
 def P(text: str, style: str = "p") -> Paragraph:
     if style == "h1":  # the Quick Reference Card's heading: a section of its own in Help's contents
-        NAV.append({"id": "sec-ref", "num": "★", "title": text})
+        NAV.append({"id": "sec-ref", "num": "★", "title": html.unescape(text)})
         emit(f'<h2 id="sec-ref" data-sec><span class="g-num">★</span>{web(text)}</h2>')
     else:
         tag = {"h2": "h3", "lead": 'p class="g-lead"', "small": 'p class="g-small"'}.get(style, "p")
@@ -172,7 +173,7 @@ def section(n: int, title: str, lead: str = "", need: float = 3.2) -> list:
     head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
                               ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
     head.keepWithNext = True
-    NAV.append({"id": f"sec-{n}", "num": f"{n:02d}", "title": title})
+    NAV.append({"id": f"sec-{n}", "num": f"{n:02d}", "title": html.unescape(title)})  # shown as text, not markup
     emit(f'<h2 id="sec-{n}" data-sec><span class="g-num">{n:02d}</span>{web(title)}</h2>')
     out = [CondPageBreak(need * inch), head]
     if lead:
