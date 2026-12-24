@@ -92,7 +92,7 @@ function Row({ p, admin, onEdit, onRemove, onLoginAs }) {
       </> : <span class="team-tags">
         <span class="chip">{ROLE[p.role]}</span>{p.role !== 'manager' && <span class="chip">{DEPT[p.dept || '']}</span>}
       </span>}
-      {onLoginAs && <button type="button" class="btn glass pill sm team-login" title={`See the app as ${p.name} sees it`}
+      {onLoginAs && <button type="button" class="g-btn g-pill g-sm team-login" title={`See the app as ${p.name} sees it`}
         onClick={onLoginAs}><Icon name="users" /> Login As User</button>}
       {admin && <button type="button" class="team-remove" title="Remove from the team" aria-label={`Remove ${p.name}`}
         onClick={onRemove}><Icon name="x" /></button>}
@@ -167,24 +167,24 @@ function MoveDeals({ team, tcs }) {
         move their deals to someone on the team. Names not on the team are listed first.</span>
       <div class="move-deals">
         <label class="field"><span>From</span>
-          <select class="input" value={old} onChange={e => setFrom(e.currentTarget.value)}>
+          <select class="full" value={old} onChange={e => setFrom(e.currentTarget.value)}>
             {names.map(n => <option key={n} value={n}>{n} ({counts[n]} deal{counts[n] === 1 ? '' : 's'}){onTeam(n) ? '' : ' · not on the team'}</option>)}
           </select></label>
         <Icon name="right" />
         <label class="field"><span>To</span>
-          <select class="input" value={nu} onChange={e => setTo(e.currentTarget.value)}>
+          <select class="full" value={nu} onChange={e => setTo(e.currentTarget.value)}>
             {people.filter(p => p.toLowerCase() !== old.toLowerCase()).map(p => <option key={p} value={p}>{p}</option>)}
           </select></label>
-        <button type="button" class="btn primary pill" disabled={!old || !nu} onClick={() => setAsking(true)}>
+        <button type="button" class="g-btn g-primary g-pill" disabled={!old || !nu} onClick={() => setAsking(true)}>
           <Icon name="users" /> Move {counts[old] || 0} Deal{counts[old] === 1 ? '' : 's'}</button>
       </div>
       {asking && (
         <Modal title="Move These Deals?" onClose={() => !busy && setAsking(false)}>
           <p class="lede" style="font-size:15px">Every deal with <b>{old}</b> as its TC ({counts[old]}, open and closed)
             will show <b>{nu}</b> instead: on the deal, on Deals and in the daily email.</p>
-          <div class="actions">
-            <button class="btn ghost pill" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
-            <button class="btn primary pill" disabled={busy} onClick={move}>{busy && <Spinner />} Move The Deals</button>
+          <div class="g-actions">
+            <button class="g-btn g-pill" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+            <button class="g-btn g-primary g-pill" disabled={busy} onClick={move}>{busy && <Spinner />} Move The Deals</button>
           </div>
         </Modal>)}
     </section>
@@ -294,12 +294,12 @@ export function Team({ me, onClose }) {
       {admin && (
         <div class="card team-add">
           <b>Add A Person</b>
-          <input class="input" placeholder="Full name" value={np.name} onInput={e => setNp({ ...np, name: e.currentTarget.value })} />
-          <input class="input" type="email" placeholder="Sign-in email (@totalchb.com)" value={np.email}
+          <input class="full" placeholder="Full name" value={np.name} onInput={e => setNp({ ...np, name: e.currentTarget.value })} />
+          <input class="full" type="email" placeholder="Sign-in email (@totalchb.com)" value={np.email}
             onInput={e => setNp({ ...np, email: e.currentTarget.value })} onKeyDown={e => e.key === 'Enter' && add()} />
           <Pick label="Role" value={np.role} options={ROLE} onChange={role => setNp({ ...np, role })} />
           {np.role !== 'manager' && <Pick label="Department" value={np.dept} options={DEPT} onChange={dept => setNp({ ...np, dept })} />}
-          <button type="button" class="btn primary pill" onClick={add}><Icon name="plus" /> Add</button>
+          <button type="button" class="g-btn g-primary g-pill" onClick={add}><Icon name="plus" /> Add</button>
         </div>)}
 
       {groups.map(([label, rows]) => (
@@ -323,9 +323,9 @@ function LoginAsModal({ who, busy, onClose, onGo }) {
       <p class="lede" style="font-size:15px">You will see and work in the Title Commitment & Lien Agent exactly as
         {' '}{who.name} does. Anything you change is logged as made for them via you. Use Back To at the top to
         come back.</p>
-      <div class="actions">
-        <button class="btn ghost pill" disabled={busy} onClick={onClose}>Cancel</button>
-        <button class="btn primary pill" disabled={busy} onClick={onGo}>{busy ? <Spinner /> : <Icon name="users" />} Login
+      <div class="g-actions">
+        <button class="g-btn g-pill" disabled={busy} onClick={onClose}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={busy} onClick={onGo}>{busy ? <Spinner /> : <Icon name="users" />} Login
           As {who.name.split(' ')[0]}</button>
       </div>
     </Modal>

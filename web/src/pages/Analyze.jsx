@@ -70,14 +70,14 @@ function Upload({ updateFor, onRead }) {
           file={contract} onFile={(f, m) => fileErr(setContract, f, m)} />
       </div>
       <label class="field"><span>Is This An Updated Commitment For A Deal Already In The App?</span>
-        <select class="input" value={target} onChange={e => setTarget(e.currentTarget.value)}>
+        <select class="full" value={target} onChange={e => setTarget(e.currentTarget.value)}>
           <option value="">No, a new deal</option>
           {open.map(d => <option key={d.id} value={d.id}>Yes: {d.address || `Deal ${d.id}`} · {d.deal_type}</option>)}
         </select>
       </label>
       {job ? <JobStep id={job} fallback="Uploading" /> : (
         <div class="toolbar">
-          <button class="btn primary pill" disabled={!commitment} onClick={read}><Icon name="right" /> Read Documents</button>
+          <button class="g-btn g-primary g-pill" disabled={!commitment} onClick={read}><Icon name="right" /> Read Documents</button>
           <span class="row-sub">Reading takes about a minute. Nothing is saved as a deal until you confirm.</span>
         </div>)}
     </section>
@@ -115,10 +115,10 @@ function Confirm({ draft, onDone, onStartOver }) {
           printed number accounted for.{s.scanned_pages?.length ? ` Scanned pages read as images: ${s.scanned_pages.join(', ')}.` : ''}</div>
       )}
       <div class="two">
-        <label class="field"><span>Property Address</span><input class="input" value={f.address} onInput={set('address')} /></label>
-        <label class="field"><span>State</span><input class="input" maxLength={2} value={f.state} onInput={set('state')} /></label>
+        <label class="field"><span>Property Address</span><input class="full" value={f.address} onInput={set('address')} /></label>
+        <label class="field"><span>State</span><input class="full" maxLength={2} value={f.state} onInput={set('state')} /></label>
         <label class="field"><span>Deal Type</span>
-          <select class="input" value={f.deal_type} onChange={set('deal_type')}>
+          <select class="full" value={f.deal_type} onChange={set('deal_type')}>
             {!f.deal_type && <option value="">Choose…</option>}
             {(ref?.deal_types || [f.deal_type]).filter(Boolean).map(t => <option key={t}>{t}</option>)}
           </select></label>
@@ -129,12 +129,12 @@ function Confirm({ draft, onDone, onStartOver }) {
             onSet={v => setF(x => ({ ...x, closing_date: v }))} /></div>
         <label class="field"><span>TC (Owns Every Item)</span>
           {tcs.length ? (
-            <select class="input" value={f.tc} onChange={set('tc')}>{tcs.map(t => <option key={t}>{t}</option>)}</select>
-          ) : <input class="input" value={f.tc} onInput={set('tc')} placeholder="Name of the TC" />}</label>
-        <label class="field"><span>Title Company</span><input class="input" value={f.title_company} onInput={set('title_company')} /></label>
+            <select class="full" value={f.tc} onChange={set('tc')}>{tcs.map(t => <option key={t}>{t}</option>)}</select>
+          ) : <input class="full" value={f.tc} onInput={set('tc')} placeholder="Name of the TC" />}</label>
+        <label class="field"><span>Title Company</span><input class="full" value={f.title_company} onInput={set('title_company')} /></label>
       </div>
       <label class="field"><span>Notes For The Agent (Optional)</span>
-        <textarea class="input" rows={2} value={f.notes} onInput={set('notes')}
+        <textarea class="full" rows={2} value={f.notes} onInput={set('notes')}
           placeholder="e.g. Seller is behind on payments; end buyer is a hard-money borrower." /></label>
       <div class="kv">
         {s.commitment_number && <span>Commitment <b>{s.commitment_number}</b>{s.commitment_date ? ` dated ${s.commitment_date}` : ''}</span>}
@@ -144,8 +144,8 @@ function Confirm({ draft, onDone, onStartOver }) {
       </div>
       {job ? <JobStep id={job} /> : (
         <div class="toolbar">
-          <button class="btn primary pill" disabled={!f.deal_type} onClick={run}><Icon name="check" /> Run Full Review</button>
-          <button class="btn ghost pill" onClick={onStartOver}>Start Over</button>
+          <button class="g-btn g-primary g-pill" disabled={!f.deal_type} onClick={run}><Icon name="check" /> Run Full Review</button>
+          <button class="g-btn g-pill" onClick={onStartOver}>Start Over</button>
           <span class="row-sub">{draft.update_for ? 'Statuses and notes carry over; new and removed items are marked.'
             : f.closing_date ? `Due dates count back from ${fmtDate(f.closing_date)}.` : 'Add the closing date for due dates.'}</span>
         </div>)}

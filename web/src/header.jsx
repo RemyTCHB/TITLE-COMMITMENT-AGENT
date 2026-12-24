@@ -10,7 +10,7 @@ import { presenceOut, useOnline } from './presence.js';
 import { go } from './router.js';
 import { clearFailure, eastern, liveState, now, useStatus } from './status.js';
 import { useTheme } from './theme.js';
-import { Icon, Menu, Modal, Seg, Spinner, initials, useMenu, useToast } from './ui.jsx';
+import { GlassCtx, Icon, Menu, Modal, Seg, Spinner, initials, useMenu, useToast } from './ui.jsx';
 
 const TABS = [
   { value: 'deals', label: 'Deals' }, { value: 'analyze', label: 'Analyze' },
@@ -142,13 +142,13 @@ function Account({ user, me, onHelp, onTeam, theme, setTheme, online, onOnline }
         <button onClick={open(() => setLeaving(true))}><Icon name="out" /> Sign Out</button>
       </Menu>
       {leaving && (
-        <Modal title="Sign Out?" onClose={() => setLeaving(false)}>
+        <GlassCtx.Provider value={true}><Modal title="Sign Out?" onClose={() => setLeaving(false)}>
           <p class="lede" style="font-size:15px">Sign out of the Title Commitment & Lien Agent on this device?</p>
-          <div class="actions">
-            <button class="btn ghost pill" onClick={() => setLeaving(false)}>Cancel</button>
-            <button class="btn primary pill" onClick={() => { setLeaving(false); (me?.imp ? Promise.resolve() : presenceOut()).finally(signOutNow); }}>Sign Out</button>
+          <div class="g-actions">
+            <button class="g-btn g-pill" onClick={() => setLeaving(false)}>Cancel</button>
+            <button class="g-btn g-primary g-pill" onClick={() => { setLeaving(false); (me?.imp ? Promise.resolve() : presenceOut()).finally(signOutNow); }}>Sign Out</button>
           </div>
-        </Modal>)}
+        </Modal></GlassCtx.Provider>)}
     </>
   );
 }

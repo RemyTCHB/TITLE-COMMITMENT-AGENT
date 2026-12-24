@@ -43,7 +43,7 @@ export function HelpCard({ me, onOpen }) {
         <span>The {GUIDES[role].name}, with screenshots{role === 'member' ? '.'
           : ` and the Team Hub's delete passwords for ${role === 'manager' ? 'every department' : 'your departments'}.`}</span>
       </div>
-      <button class="btn primary pill sm" type="button" onClick={onOpen}>Open Help</button>
+      <button class="g-btn g-primary g-pill g-sm" type="button" onClick={onOpen}>Open Help</button>
     </div>
   );
 }
@@ -195,9 +195,9 @@ export function HelpPanel({ me, onClose }) {
                   <span>{mine ? GUIDES[k].about : 'Without passwords, to send to someone.'}</span>
                 </div>
                 <div class="guide-pdf-acts">
-                  <button type="button" class={`btn pill sm ${mine ? 'primary' : 'glass'}`} title="Open the PDF in a new tab"
+                  <button type="button" class={`g-btn g-pill g-sm ${mine ? 'g-primary' : ''}`} title="Open the PDF in a new tab"
                     onClick={() => pdf(k, 'open')}>{busy === `${k}open` ? <Spinner /> : <Icon name="file" />} {busy === `${k}open` ? 'Preparing…' : 'Open'}</button>
-                  <button type="button" class="btn ghost pill sm" title="Download the PDF"
+                  <button type="button" class="g-btn g-pill g-sm" title="Download the PDF"
                     onClick={() => pdf(k, 'download')}>{busy === `${k}download` ? <Spinner /> : <Icon name="download" />} Download</button>
                 </div>
               </div>);

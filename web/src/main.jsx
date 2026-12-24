@@ -10,7 +10,7 @@ import { auth, signIn, signOutNow, teamAccount } from './firebase.js';
 import { go, useRoute } from './router.js';
 import { Header } from './header.jsx';
 import { syncClock } from './status.js';
-import { Spinner, ToastHost, updateFades } from './ui.jsx';
+import { GlassScreen, Spinner, ToastHost, updateFades } from './ui.jsx';
 import { Deal } from './pages/Deal.jsx';
 import { Deals } from './pages/Deals.jsx';
 import { Analyze } from './pages/Analyze.jsx';
@@ -27,7 +27,7 @@ function Gate({ error, busy, onSignIn }) {
       <h2>Sign In To The Title Commitment &amp; Lien <span class="accent">Agent</span></h2>
       <p>Every item needed to close, read from the title commitment. Sign in with your company Google account
         (@totalchb.com).</p>
-      <button class="btn primary pill" onClick={onSignIn} disabled={busy}>
+      <button class="g-btn g-primary g-pill" onClick={onSignIn} disabled={busy}>
         {busy ? <Spinner /> : null} Sign In With Google
       </button>
       {error && <p class="note red" role="alert">{error}</p>}
@@ -87,7 +87,7 @@ function App() {
     <ToastHost>
       <canvas ref={bg} class="aurora" aria-hidden="true" />
       <Header user={user} me={me} page={page} onHelp={() => setHelp(true)} onTeam={() => setTeam(true)} compact={compact} headRef={head} />
-      <main class="main">
+      <main class="main"><GlassScreen>
         {user === undefined ? <p class="lede" style="text-align:center"><Spinner /></p>
           : !user ? <Gate error={error} busy={busy} onSignIn={doSignIn} />
             : page === 'deal' ? <Deal key={arg} id={arg} me={me} />
@@ -95,9 +95,9 @@ function App() {
                   : page === 'knowledge' ? <Knowledge me={me} />
                       : page === 'settings' ? <Settings me={me} onHelp={() => setHelp(true)} />
                         : <Deals />}
-      </main>
-      {user && help && <HelpPanel me={me} onClose={() => setHelp(false)} />}
-      {user && team && <Team me={me} onClose={() => setTeam(false)} />}
+      </GlassScreen></main>
+      {user && help && <GlassScreen><HelpPanel me={me} onClose={() => setHelp(false)} /></GlassScreen>}
+      {user && team && <GlassScreen><Team me={me} onClose={() => setTeam(false)} /></GlassScreen>}
     </ToastHost>
   );
 }

@@ -7,7 +7,7 @@ import { api, jobId } from '../api.js';
 import { DONE, PRIORITY, PRIORITY_ORDER, STATUSES, getDealOrder, isOpen, useDeal, useDeals, useItems, useJob, useLatestRun } from '../data.js';
 import { db, storage } from '../firebase.js';
 import { go } from '../router.js';
-import { Bar, DatePicker, GlassScreen, Icon, Menu, Modal, Ring, Seg, Spinner, Stat, daysUntil, fmtDate, money, timeText, useMenu, useToast, when } from '../ui.jsx';
+import { Bar, DatePicker, Icon, Menu, Modal, Ring, Seg, Spinner, Stat, daysUntil, fmtDate, money, timeText, useMenu, useToast, when } from '../ui.jsx';
 
 const STATUS_CLS = { Open: 's-open', Ordered: 's-ordered', Received: 's-received', Cleared: 's-cleared', Waived: 's-waived' };
 const PROOF = { true: '✓', false: '✗' };
@@ -411,7 +411,7 @@ export function Deal({ id, me }) {
       onChange={c => change(i, c)} />);
 
   return (
-    <GlassScreen>
+    <>
       <section class="hero">
         <div class="hero-text">
           <div class="eyebrow-row">
@@ -488,6 +488,6 @@ export function Deal({ id, me }) {
       {dialog === 'missing' && <MissingDialog deal={deal} onClose={() => setDialog('')} />}
       {dialog === 'rerun' && <RerunDialog deal={deal} onClose={() => setDialog('')} />}
       {dialog === 'lien' && <LienDialog deal={deal} onClose={() => setDialog('')} />}
-    </GlassScreen>
+    </>
   );
 }

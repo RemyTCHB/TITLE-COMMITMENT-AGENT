@@ -99,7 +99,7 @@ export function Settings({ me, onHelp }) {
               <span key={k} class="perm-what" role="rowheader"><b>{label}</b><small>{hint}</small></span>,
               ...WHO.map(([w, wl]) => (
                 <span key={k + w} class="perm-cell" role="cell">
-                  <button type="button" class="switch" role="switch" aria-checked={perm(w, k)} aria-label={`${wl}: ${label}`}
+                  <button type="button" class="g-switch" role="switch" aria-checked={perm(w, k)} aria-label={`${wl}: ${label}`}
                     onClick={() => setPerm(w, k)} />
                 </span>))])}
           </div>
@@ -121,14 +121,14 @@ export function Settings({ me, onHelp }) {
             </div>
             <p class="row-sub" style="margin:0">The team follows the Universal Team Hub: anyone added there gets the email from the next morning.</p>
             <div class="toolbar" style="margin-top:4px">
-              <input class="input" style="flex:1 1 240px" placeholder="Someone not on the team? Their email" value={f.extra}
+              <input class="full" style="flex:1 1 240px" placeholder="Someone not on the team? Their email" value={f.extra}
                 onInput={set('extra')} onKeyDown={e => e.key === 'Enter' && addExtra()} />
-              <button type="button" class="btn ghost pill sm" onClick={addExtra}><Icon name="plus" /> Add</button>
+              <button type="button" class="g-btn g-pill g-sm" onClick={addExtra}><Icon name="plus" /> Add</button>
             </div>
           </div>
-          <label class="field"><span>Send From</span><input class="input" value={f.email_from} onInput={set('email_from')} /></label>
+          <label class="field"><span>Send From</span><input class="full" value={f.email_from} onInput={set('email_from')} /></label>
           <div class="toolbar">
-            <button class="btn glass pill sm" type="button" onClick={testEmail} disabled={!!busy}>
+            <button class="g-btn g-pill g-sm" type="button" onClick={testEmail} disabled={!!busy}>
               {busy === 'email' ? <Spinner /> : <Icon name="note" />} Send Me A Test Email</button>
             <span class="row-sub">Today's email as it stands now (with the day before's clears), to you only.</span>
           </div>
@@ -140,7 +140,7 @@ export function Settings({ me, onHelp }) {
           <div class="tiles">
             {DUE.map(([k, label]) => (
               <label key={k} class="field"><span>{label}</span>
-                <input class="input" type="number" min={0} max={60} value={f.due_offsets[k] ?? 0}
+                <input class="full" type="number" min={0} max={60} value={f.due_offsets[k] ?? 0}
                   onInput={e => setF({ ...f, due_offsets: { ...f.due_offsets, [k]: Number(e.currentTarget.value) } })} /></label>))}
           </div>
         </section>
@@ -148,10 +148,10 @@ export function Settings({ me, onHelp }) {
         <section class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px">
           <h2 style="font-size:20px;font-weight:800">Google Exports</h2>
           <label class="field"><span>Google Drive Folder (Paste Its Link)</span>
-            <input class="input" value={f.google_folder_id} onInput={set('google_folder_id')}
+            <input class="full" value={f.google_folder_id} onInput={set('google_folder_id')}
               placeholder="https://drive.google.com/drive/folders/…" /></label>
           <div class="toolbar">
-            <button class="btn glass pill sm" type="button" onClick={testFolder} disabled={!!busy || !google}>
+            <button class="g-btn g-pill g-sm" type="button" onClick={testFolder} disabled={!!busy || !google}>
               {busy === 'check' ? <Spinner /> : <Icon name="folder" />} Test Google Folder</button>
             {!google && <span class="row-sub">Not set up yet: follow the steps below.</span>}
             {google === 'script' && <span class="row-sub">Exports are saved by the Google export script, as the person who deployed it.</span>}
@@ -172,7 +172,7 @@ export function Settings({ me, onHelp }) {
               </ol>
               <p class="note" style="margin:0"><b>Already set up?</b> When Test Google Folder says the script is the old version: open it at script.google.com, paste the script below over everything, Save, then <b>Deploy → Manage deployments → edit (pencil) → Version: New version → Deploy</b>. The web app URL and the key stay the same.</p>
               <pre class="code">{ref?.google_script || 'Loading…'}</pre>
-              <button class="btn glass pill sm" type="button" style="align-self:flex-start"
+              <button class="g-btn g-pill g-sm" type="button" style="align-self:flex-start"
                 onClick={() => navigator.clipboard.writeText(ref?.google_script || '').then(() => toast('Script copied.'))}>
                 Copy The Script</button>
             </div>)}
@@ -181,7 +181,7 @@ export function Settings({ me, onHelp }) {
 
       {admin && (
         <div class="toolbar">
-          <button class="btn primary pill" onClick={save} disabled={!!busy}>{busy === 'save' ? <Spinner /> : <Icon name="check" />} Save Settings</button>
+          <button class="g-btn g-primary g-pill" onClick={save} disabled={!!busy}>{busy === 'save' ? <Spinner /> : <Icon name="check" />} Save Settings</button>
         </div>)}
 
       <div class="section-head"><h2>Connections</h2><p>Set in the engine's secrets, never here.</p></div>

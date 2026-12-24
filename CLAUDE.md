@@ -60,6 +60,13 @@ sync when a rule changes. (The first Streamlit version and its Neon database wer
 - `web/`: Vite + Preact. `src/pages/` one file per screen, `src/data.js` live Firestore reads, `src/api.js` engine
   calls, `src/styles.css` the hub's tokens and components. Copy the hub's look from RemyTCHB/HUB (`app/app.dc.html`),
   e.g. the due date picker (`ui.jsx` DatePicker: the day, and for item due dates an hour and minute in Eastern time, saved as `due_time` "HH:MM"; the closing date is the day only) and Team Members (`pages/Team.jsx`).
+- Glass controls (owner 2026-12-24, the hub's kit, `docs/GLASS-UI.md`): `web/src/kit/glass.css` and `glass.js`, copied
+  unchanged from the kit (to change the look, change the hub's copy and copy it here). Every screen, the Help and Team
+  panels and the Sign Out window are inside `GlassScreen` (`ui.jsx`): buttons `g-btn` (`g-primary` one per area,
+  `g-indigo`), `Seg` → `g-tabs`, `Modal` → a `<dialog class="g-window">`, `Menu` → a `g-pop` popover, switches `g-switch`,
+  plain fields / dropdowns / checkboxes / `title` tips change on their own; confirmations use `Glass.toast`, errors keep
+  the red message. The header bar, its menus and the Live clock stay as the header standard. Item rows' small controls
+  stay solid (a long list never gets blur on every row). `styles.css` adds placement only, never a colour.
 - Team (owner 2026-10-30; Managers only, from the account menu): `settings/team` (name, email, role manager / lead /
   member, dept TC, a photo as a small data: URL or the hub's photo URL), with `admins` (the managers) and `tcs`
   (everyone in TC). **Owner 2026-11-13: the team follows the hub**, as TC Checklist's names do: the engine reads the

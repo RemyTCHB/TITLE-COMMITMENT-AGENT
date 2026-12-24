@@ -74,9 +74,9 @@ export function Deals() {
 
       <div class="card bar-card">
         <label class="sr" for="deal-search">Search deals</label>
-        <input id="deal-search" class="input" style="flex:1 1 260px" placeholder="Search By Address, TC, Title Company Or Commitment #"
+        <input id="deal-search" class="full" style="flex:1 1 260px" placeholder="Search By Address, TC, Title Company Or Commitment #"
           value={q} onInput={e => setQ(e.currentTarget.value)} />
-        <a class="btn primary" href="#/analyze"><Icon name="upload" /> Analyze A Commitment</a>
+        <a class="g-btn g-primary" href="#/analyze"><Icon name="upload" /> Analyze A Commitment</a>
       </div>
 
       {error ? <div class="note red" role="alert">Couldn't load the deals: {error.message}</div>
@@ -87,7 +87,7 @@ export function Deals() {
             <section class="empty">
               <h3>{q ? 'No deals match' : view === 'open' ? 'No open deals' : 'No deals yet'}</h3>
               <p>{q ? 'Try fewer words.' : 'Analyze a commitment to start a deal.'}</p>
-              {!q && <p style="margin-top:16px"><button class="btn primary pill" onClick={() => go('analyze')}>
+              {!q && <p style="margin-top:16px"><button class="g-btn g-primary g-pill" onClick={() => go('analyze')}>
                 <Icon name="upload" /> Analyze A Commitment</button></p>}
             </section>
           )}

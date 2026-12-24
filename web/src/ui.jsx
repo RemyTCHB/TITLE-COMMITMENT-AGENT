@@ -290,6 +290,8 @@ const ToastCtx = createContext(() => {});
 export function ToastHost({ children }) {
   const [toast, setToast] = useState(null);
   const show = useCallback((text, err = false) => {
+    // confirmations are the kit's glass message (docs/GLASS-UI.md); errors keep the red one, as before
+    if (!err && window.Glass) return window.Glass.toast(text);
     setToast({ text, err, id: Date.now() });
   }, []);
   useEffect(() => {

@@ -52,13 +52,13 @@ function InboxCard({ f, admin }) {
       {d.why && <span class="row-sub">{d.why}</span>}
       {['moved', 'missing'].includes(f.kind) && !d.suggested_lesson && <span class="row-sub"><Spinner /> The agent is drafting the lesson…</span>}
       <label class="field"><span>Lesson The Agent Will Follow</span>
-        <textarea class="input" rows={3} value={text} disabled={!admin} onInput={e => { setText(e.currentTarget.value); setEdited(true); }} /></label>
+        <textarea class="full" rows={3} value={text} disabled={!admin} onInput={e => { setText(e.currentTarget.value); setEdited(true); }} /></label>
       <p class="row-sub" style="margin:0">Write it as a general rule: no names, addresses, amounts or case numbers from one deal.</p>
       {admin && (
         <div class="toolbar">
-          <button class="btn primary pill sm" disabled={!!busy || !text.trim()} onClick={() => act(true)}>
+          <button class="g-btn g-primary g-pill g-sm" disabled={!!busy || !text.trim()} onClick={() => act(true)}>
             {busy === 'yes' ? <Spinner /> : <Icon name="check" />} Approve Lesson</button>
-          <button class="btn ghost pill sm" disabled={!!busy} onClick={() => act(false)}>Reject</button>
+          <button class="g-btn g-pill g-sm" disabled={!!busy} onClick={() => act(false)}>Reject</button>
         </div>)}
     </article>
   );
@@ -88,7 +88,7 @@ function LessonRow({ x, admin }) {
           {' · '}{when(x.created_at)}{x.approved_by ? ` · approved by ${x.approved_by}` : ''}</span>
         {x.ref && <LearnedFrom r={x.ref} />}
       </div>
-      <button class="switch" role="switch" aria-checked={!!x.active} aria-label={x.active ? 'Turn this lesson off' : 'Turn this lesson on'}
+      <button class="g-switch" role="switch" aria-checked={!!x.active} aria-label={x.active ? 'Turn this lesson off' : 'Turn this lesson on'}
         disabled={!admin} onClick={flip} title={admin ? '' : 'Lessons are changed by the people Settings → Permissions allows'} />
     </div>
   );
@@ -115,22 +115,22 @@ function AddCheck({ reference, onClose }) {
       <p class="row-sub" style="margin:0">Something to look for on every file, the way a seasoned title agent would.
         Write it as a general rule: no names, addresses, amounts or numbers from one deal.</p>
       <label class="field"><span>Group</span>
-        <select class="input" value={f.group} onChange={set('group')}>{groups.map(g => <option key={g}>{g}</option>)}</select></label>
+        <select class="full" value={f.group} onChange={set('group')}>{groups.map(g => <option key={g}>{g}</option>)}</select></label>
       <label class="field"><span>Check</span>
-        <input class="input" value={f.name} onInput={set('name')} placeholder="e.g. Final water and sewer readings" /></label>
+        <input class="full" value={f.name} onInput={set('name')} placeholder="e.g. Final water and sewer readings" /></label>
       <label class="field"><span>What To Look For</span>
-        <textarea class="input" rows={3} value={f.look_for} onInput={set('look_for')}
+        <textarea class="full" rows={3} value={f.look_for} onInput={set('look_for')}
           placeholder="e.g. In cities that lien unpaid water or sewer bills, order a final reading and list the payoff as a Closing Blocker." /></label>
       <div class="field"><span>Deal Types (None Picked: Every Deal)</span>
         <div class="people-pick">{(reference?.deal_types || []).map(t => (
           <button key={t} type="button" class="person-chip" aria-pressed={f.deal_types.includes(t)} style="padding:6px 12px"
             onClick={() => flip(t)}>{t}{f.deal_types.includes(t) && <Icon name="check" size={14} stroke={3} />}</button>))}</div></div>
       <label class="field"><span>Checklist Password</span>
-        <input class="input" type="password" autocomplete="off" value={f.password} onInput={set('password')}
+        <input class="full" type="password" autocomplete="off" value={f.password} onInput={set('password')}
           onKeyDown={e => e.key === 'Enter' && send()} /></label>
-      <div class="actions">
-        <button class="btn ghost pill" onClick={onClose}>Cancel</button>
-        <button class="btn primary pill" disabled={busy || f.name.trim().length < 3 || f.look_for.trim().length < 10 || !f.password}
+      <div class="g-actions">
+        <button class="g-btn g-pill" onClick={onClose}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={busy || f.name.trim().length < 3 || f.look_for.trim().length < 10 || !f.password}
           onClick={send}>{busy ? <Spinner /> : <Icon name="plus" />} Add Check</button>
       </div>
     </Modal>
@@ -150,11 +150,11 @@ function RemoveCheck({ check, onClose }) {
     <Modal title="Remove This Check?" onClose={onClose}>
       <p class="lede" style="font-size:15px"><b>{check.name}</b>: the agent stops running it from the next review.</p>
       <label class="field"><span>Checklist Password</span>
-        <input class="input" type="password" autocomplete="off" value={password} onInput={e => setPassword(e.currentTarget.value)}
+        <input class="full" type="password" autocomplete="off" value={password} onInput={e => setPassword(e.currentTarget.value)}
           onKeyDown={e => e.key === 'Enter' && password && send()} /></label>
-      <div class="actions">
-        <button class="btn ghost pill" onClick={onClose}>Cancel</button>
-        <button class="btn primary pill" disabled={busy || !password} onClick={send}>{busy && <Spinner />} Remove Check</button>
+      <div class="g-actions">
+        <button class="g-btn g-pill" onClick={onClose}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={busy || !password} onClick={send}>{busy && <Spinner />} Remove Check</button>
       </div>
     </Modal>
   );
@@ -207,9 +207,9 @@ export function Knowledge({ me }) {
       <div class="list">{all.map(x => <LessonRow key={x.id} x={x} admin={admin} />)}</div>
       {admin && (
         <div class="card bar-card">
-          <input class="input" style="flex:1 1 300px" value={newLesson} onInput={e => setNewLesson(e.currentTarget.value)}
+          <input class="full" style="flex:1 1 300px" value={newLesson} onInput={e => setNewLesson(e.currentTarget.value)}
             placeholder="Add a lesson, e.g. In Florida, always order a municipal lien search." />
-          <button class="btn primary" disabled={!newLesson.trim()} onClick={add}><Icon name="plus" /> Add Lesson</button>
+          <button class="g-btn g-primary" disabled={!newLesson.trim()} onClick={add}><Icon name="plus" /> Add Lesson</button>
         </div>)}
 
       <div class="section-head"><h2>The Professional Checklist</h2><p>What the agent checks on every deal. Anyone with
