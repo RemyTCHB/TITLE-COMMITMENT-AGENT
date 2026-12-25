@@ -880,7 +880,7 @@ span.person-chip { cursor: default; }
 .g-window.win[open] { display: flex; flex-direction: column; gap: 16px; }
 .g-window.win.wide { width: min(760px, calc(100vw - 24px)); }
 .g-window.win h2 { margin: 0; }
-.full { width: 100%; min-width: 0; }
+.w-full { width: 100%; min-width: 0; }  /* fields that fill their row (not "full": the ring and bar use that for 100%) */
 .tabs-line .g-tabs > * { padding: 12px 24px; font-size: 16px; min-height: 46px; }  /* the bigger tabs (owner 2026-11) */
 .tabs-line .g-tabs .n { font-size: 14px; }
 @media (max-width: 640px) { .tabs-line .g-tabs > * { padding: 10px 18px; font-size: 15px; } }

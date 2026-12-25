@@ -121,12 +121,12 @@ export function Settings({ me, onHelp }) {
             </div>
             <p class="row-sub" style="margin:0">The team follows the Universal Team Hub: anyone added there gets the email from the next morning.</p>
             <div class="toolbar" style="margin-top:4px">
-              <input class="full" style="flex:1 1 240px" placeholder="Someone not on the team? Their email" value={f.extra}
+              <input class="w-full" style="flex:1 1 240px" placeholder="Someone not on the team? Their email" value={f.extra}
                 onInput={set('extra')} onKeyDown={e => e.key === 'Enter' && addExtra()} />
               <button type="button" class="g-btn g-pill g-sm" onClick={addExtra}><Icon name="plus" /> Add</button>
             </div>
           </div>
-          <label class="field"><span>Send From</span><input class="full" value={f.email_from} onInput={set('email_from')} /></label>
+          <label class="field"><span>Send From</span><input class="w-full" value={f.email_from} onInput={set('email_from')} /></label>
           <div class="toolbar">
             <button class="g-btn g-pill g-sm" type="button" onClick={testEmail} disabled={!!busy}>
               {busy === 'email' ? <Spinner /> : <Icon name="note" />} Send Me A Test Email</button>
@@ -140,7 +140,7 @@ export function Settings({ me, onHelp }) {
           <div class="tiles">
             {DUE.map(([k, label]) => (
               <label key={k} class="field"><span>{label}</span>
-                <input class="full" type="number" min={0} max={60} value={f.due_offsets[k] ?? 0}
+                <input class="w-full" type="number" min={0} max={60} value={f.due_offsets[k] ?? 0}
                   onInput={e => setF({ ...f, due_offsets: { ...f.due_offsets, [k]: Number(e.currentTarget.value) } })} /></label>))}
           </div>
         </section>
@@ -148,7 +148,7 @@ export function Settings({ me, onHelp }) {
         <section class="card" style="padding:24px;display:flex;flex-direction:column;gap:14px">
           <h2 style="font-size:20px;font-weight:800">Google Exports</h2>
           <label class="field"><span>Google Drive Folder (Paste Its Link)</span>
-            <input class="full" value={f.google_folder_id} onInput={set('google_folder_id')}
+            <input class="w-full" value={f.google_folder_id} onInput={set('google_folder_id')}
               placeholder="https://drive.google.com/drive/folders/…" /></label>
           <div class="toolbar">
             <button class="g-btn g-pill g-sm" type="button" onClick={testFolder} disabled={!!busy || !google}>

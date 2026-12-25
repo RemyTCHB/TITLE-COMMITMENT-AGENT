@@ -70,7 +70,7 @@ function Upload({ updateFor, onRead }) {
           file={contract} onFile={(f, m) => fileErr(setContract, f, m)} />
       </div>
       <label class="field"><span>Is This An Updated Commitment For A Deal Already In The App?</span>
-        <select class="full" value={target} onChange={e => setTarget(e.currentTarget.value)}>
+        <select class="w-full" value={target} onChange={e => setTarget(e.currentTarget.value)}>
           <option value="">No, a new deal</option>
           {open.map(d => <option key={d.id} value={d.id}>Yes: {d.address || `Deal ${d.id}`} · {d.deal_type}</option>)}
         </select>
@@ -115,10 +115,10 @@ function Confirm({ draft, onDone, onStartOver }) {
           printed number accounted for.{s.scanned_pages?.length ? ` Scanned pages read as images: ${s.scanned_pages.join(', ')}.` : ''}</div>
       )}
       <div class="two">
-        <label class="field"><span>Property Address</span><input class="full" value={f.address} onInput={set('address')} /></label>
-        <label class="field"><span>State</span><input class="full" maxLength={2} value={f.state} onInput={set('state')} /></label>
+        <label class="field"><span>Property Address</span><input class="w-full" value={f.address} onInput={set('address')} /></label>
+        <label class="field"><span>State</span><input class="w-full" maxLength={2} value={f.state} onInput={set('state')} /></label>
         <label class="field"><span>Deal Type</span>
-          <select class="full" value={f.deal_type} onChange={set('deal_type')}>
+          <select class="w-full" value={f.deal_type} onChange={set('deal_type')}>
             {!f.deal_type && <option value="">Choose…</option>}
             {(ref?.deal_types || [f.deal_type]).filter(Boolean).map(t => <option key={t}>{t}</option>)}
           </select></label>
@@ -129,12 +129,12 @@ function Confirm({ draft, onDone, onStartOver }) {
             onSet={v => setF(x => ({ ...x, closing_date: v }))} /></div>
         <label class="field"><span>TC (Owns Every Item)</span>
           {tcs.length ? (
-            <select class="full" value={f.tc} onChange={set('tc')}>{tcs.map(t => <option key={t}>{t}</option>)}</select>
-          ) : <input class="full" value={f.tc} onInput={set('tc')} placeholder="Name of the TC" />}</label>
-        <label class="field"><span>Title Company</span><input class="full" value={f.title_company} onInput={set('title_company')} /></label>
+            <select class="w-full" value={f.tc} onChange={set('tc')}>{tcs.map(t => <option key={t}>{t}</option>)}</select>
+          ) : <input class="w-full" value={f.tc} onInput={set('tc')} placeholder="Name of the TC" />}</label>
+        <label class="field"><span>Title Company</span><input class="w-full" value={f.title_company} onInput={set('title_company')} /></label>
       </div>
       <label class="field"><span>Notes For The Agent (Optional)</span>
-        <textarea class="full" rows={2} value={f.notes} onInput={set('notes')}
+        <textarea class="w-full" rows={2} value={f.notes} onInput={set('notes')}
           placeholder="e.g. Seller is behind on payments; end buyer is a hard-money borrower." /></label>
       <div class="kv">
         {s.commitment_number && <span>Commitment <b>{s.commitment_number}</b>{s.commitment_date ? ` dated ${s.commitment_date}` : ''}</span>}

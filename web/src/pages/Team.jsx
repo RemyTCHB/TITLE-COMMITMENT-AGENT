@@ -167,12 +167,12 @@ function MoveDeals({ team, tcs }) {
         move their deals to someone on the team. Names not on the team are listed first.</span>
       <div class="move-deals">
         <label class="field"><span>From</span>
-          <select class="full" value={old} onChange={e => setFrom(e.currentTarget.value)}>
+          <select class="w-full" value={old} onChange={e => setFrom(e.currentTarget.value)}>
             {names.map(n => <option key={n} value={n}>{n} ({counts[n]} deal{counts[n] === 1 ? '' : 's'}){onTeam(n) ? '' : ' · not on the team'}</option>)}
           </select></label>
         <Icon name="right" />
         <label class="field"><span>To</span>
-          <select class="full" value={nu} onChange={e => setTo(e.currentTarget.value)}>
+          <select class="w-full" value={nu} onChange={e => setTo(e.currentTarget.value)}>
             {people.filter(p => p.toLowerCase() !== old.toLowerCase()).map(p => <option key={p} value={p}>{p}</option>)}
           </select></label>
         <button type="button" class="g-btn g-primary g-pill" disabled={!old || !nu} onClick={() => setAsking(true)}>
@@ -294,8 +294,8 @@ export function Team({ me, onClose }) {
       {admin && (
         <div class="card team-add">
           <b>Add A Person</b>
-          <input class="full" placeholder="Full name" value={np.name} onInput={e => setNp({ ...np, name: e.currentTarget.value })} />
-          <input class="full" type="email" placeholder="Sign-in email (@totalchb.com)" value={np.email}
+          <input class="w-full" placeholder="Full name" value={np.name} onInput={e => setNp({ ...np, name: e.currentTarget.value })} />
+          <input class="w-full" type="email" placeholder="Sign-in email (@totalchb.com)" value={np.email}
             onInput={e => setNp({ ...np, email: e.currentTarget.value })} onKeyDown={e => e.key === 'Enter' && add()} />
           <Pick label="Role" value={np.role} options={ROLE} onChange={role => setNp({ ...np, role })} />
           {np.role !== 'manager' && <Pick label="Department" value={np.dept} options={DEPT} onChange={dept => setNp({ ...np, dept })} />}

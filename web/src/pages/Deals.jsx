@@ -74,7 +74,7 @@ export function Deals() {
 
       <div class="card bar-card">
         <label class="sr" for="deal-search">Search deals</label>
-        <input id="deal-search" class="full" style="flex:1 1 260px" placeholder="Search By Address, TC, Title Company Or Commitment #"
+        <input id="deal-search" class="w-full" style="flex:1 1 260px" placeholder="Search By Address, TC, Title Company Or Commitment #"
           value={q} onInput={e => setQ(e.currentTarget.value)} />
         <a class="g-btn g-primary" href="#/analyze"><Icon name="upload" /> Analyze A Commitment</a>
       </div>
