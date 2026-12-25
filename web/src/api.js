@@ -71,7 +71,6 @@ export const api = {
   putSettings: body => call('PUT', '/v1/settings', body),
   putTeam: body => call('PUT', '/v1/team', body),
   refreshTeam: () => call('POST', '/v1/team/refresh', {}),
-  reassignTc: (old, nu) => call('POST', '/v1/deals/reassign-tc', { old, new: nu }),
   googleCheck: () => call('POST', '/v1/google/check'),
   testEmail: () => call('POST', '/v1/email/test'),
   helpPasswords: () => call('GET', '/v1/help/passwords'),

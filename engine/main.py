@@ -187,10 +187,6 @@ class CheckIn(BaseModel):
 class CheckOff(BaseModel):
     password: str = Field(max_length=200)
 
-class ReassignIn(BaseModel):
-    old: str = Field(min_length=1, max_length=80)  # the TC name on the deals now
-    new: str = Field(min_length=1, max_length=80)  # someone on the team
-
 class LoginAsIn(BaseModel):
     email: str = Field(min_length=3, max_length=120)
 
@@ -263,7 +259,8 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         and who) is always recorded for the owner's line on Team Members. No managers in the answer: the team stays
         as it was. Logs counts only."""
         s = e.secrets
-        rows = hub.team_rows(people, lambda m: email_allowed(m, s.allowed_emails, s.allowed_domains))
+        allowed = lambda m: email_allowed(m, s.allowed_emails, s.allowed_domains)  # noqa: E731
+        rows = hub.team_rows(people, allowed)
         if not any(p["role"] == "manager" for p in rows):
             log.warning("team from the hub: no managers in the answer, kept as it was")
             return "failed"
@@ -271,7 +268,9 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         if not same:
             save_team(e, rows, by="Universal Team Hub")
             log.info("team from the hub: %d people, %d managers", len(rows), sum(p["role"] == "manager" for p in rows))
-        e.store.set_setting("team_refresh", {"at": datetime.now(UTC).isoformat(), "by": by}, by="Universal Team Hub")
+        # who the hub sent that can't sign in here: named on Team Members so no one goes missing silently
+        e.store.set_setting("team_refresh", {"at": datetime.now(UTC).isoformat(), "by": by,
+                                             "left_out": hub.left_out(people, allowed)}, by="Universal Team Hub")
         return "same" if same else "changed"
 
     def user(authorization: str = Header(default=""), e: Engine = Depends(eng)) -> User:
@@ -419,24 +418,6 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         if result == "failed":
             raise HTTPException(502, "The Team Hub sent a team with no Managers; the team was kept as it was.")
         return {"ok": True, "changed": result == "changed", "people": len(e.store.get_settings().get("team") or [])}
-
-    @app.post("/v1/deals/reassign-tc")
-    def reassign_tc(body: ReassignIn, u: User = Depends(admin), e: Engine = Depends(eng)):
-        """Team Members → Move Deals To Another TC (Managers; owner 2026-12-13): every deal with that TC name gets
-        someone on the team instead, for a renamed person or deals handed over. Kept in audit/ (counts in the log)."""
-        old, new = " ".join(body.old.split()), " ".join(body.new.split())
-        settings = e.store.get_settings()
-        names = [p.get("name", "") for p in settings.get("team") or []] + list(settings.get("tcs") or [])
-        if new not in names:
-            raise HTTPException(400, "Pick someone on the team.")
-        if old.lower() == new.lower():
-            raise HTTPException(400, "Pick a different person.")
-        n = e.store.rename_tc(old, new)
-        if not n:
-            raise HTTPException(404, "No deal has that TC.")
-        e.store.add_audit("tc moved", by=u.by, old=old, new=new, deals=n)
-        log.info("deals moved to another TC: %d", n)
-        return {"deals": n}
 
     @app.post("/v1/email/test")
     def email_test(u: User = Depends(admin), e: Engine = Depends(eng)):

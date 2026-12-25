@@ -12,7 +12,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { api } from '../api.js';
 import { signInWithToken } from '../firebase.js';
 import { go } from '../router.js';
-import { useDeals, useSettings } from '../data.js';
+import { useSettings } from '../data.js';
 import { Icon, Menu, Modal, Spinner, initials, useMenu, useToast } from '../ui.jsx';
 
 const ROLE = { manager: 'Manager', lead: 'Team Leader', member: 'Member' };
@@ -135,62 +135,6 @@ export const whenEt = v => { const d = new Date(v); if (isNaN(d)) return '';
   const o = Object.fromEntries(ET.formatToParts(d).map(x => [x.type, x.value]));
   return `${o.weekday} ${o.month}/${o.day}/${o.year} ${o.hour}:${o.minute} ${o.dayPeriod} ${o.timeZoneName}`; };
 
-// Move Deals To Another TC (Managers; owner 2026-12-13): each deal keeps its TC's name as text, so when someone's
-// name changes (the team follows the hub) or they hand their deals over, their deals move to someone on the team here.
-function MoveDeals({ team, tcs }) {
-  const toast = useToast();
-  const { deals } = useDeals();
-  const people = [...new Set([...(tcs || []), ...team.map(p => p.name)])].filter(Boolean);
-  const counts = {};
-  for (const d of deals || []) { const tc = (d.tc || '').trim(); if (tc) counts[tc] = (counts[tc] || 0) + 1; }
-  const onTeam = n => people.some(p => p.toLowerCase() === n.toLowerCase());
-  const names = Object.keys(counts).sort((a, b) => onTeam(a) - onTeam(b) || a.localeCompare(b));
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const old = from || names.find(n => !onTeam(n)) || names[0] || '';
-  const nu = to || people.find(p => p.toLowerCase() !== old.toLowerCase()) || '';
-  if (!deals || !names.length) return null;
-  const move = async () => {
-    setBusy(true);
-    try {
-      const r = await api.reassignTc(old, nu);
-      toast(`${r.deals} deal${r.deals === 1 ? '' : 's'} moved from ${old} to ${nu}.`);
-      setAsking(false); setFrom(''); setTo('');
-    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
-  };
-  return (
-    <section class="card" style="padding:20px 24px;display:flex;flex-direction:column;gap:12px">
-      <h2 style="font-size:18px">Move Deals To Another TC</h2>
-      <span class="row-sub">Each deal keeps its TC's name. When someone's name changes, or they hand their deals over,
-        move their deals to someone on the team. Names not on the team are listed first.</span>
-      <div class="move-deals">
-        <label class="field"><span>From</span>
-          <select class="w-full" value={old} onChange={e => setFrom(e.currentTarget.value)}>
-            {names.map(n => <option key={n} value={n}>{n} ({counts[n]} deal{counts[n] === 1 ? '' : 's'}){onTeam(n) ? '' : ' · not on the team'}</option>)}
-          </select></label>
-        <Icon name="right" />
-        <label class="field"><span>To</span>
-          <select class="w-full" value={nu} onChange={e => setTo(e.currentTarget.value)}>
-            {people.filter(p => p.toLowerCase() !== old.toLowerCase()).map(p => <option key={p} value={p}>{p}</option>)}
-          </select></label>
-        <button type="button" class="g-btn g-primary g-pill" disabled={!old || !nu} onClick={() => setAsking(true)}>
-          <Icon name="users" /> Move {counts[old] || 0} Deal{counts[old] === 1 ? '' : 's'}</button>
-      </div>
-      {asking && (
-        <Modal title="Move These Deals?" onClose={() => !busy && setAsking(false)}>
-          <p class="lede" style="font-size:15px">Every deal with <b>{old}</b> as its TC ({counts[old]}, open and closed)
-            will show <b>{nu}</b> instead: on the deal, on Deals and in the daily email.</p>
-          <div class="g-actions">
-            <button class="g-btn g-pill" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
-            <button class="g-btn g-primary g-pill" disabled={busy} onClick={move}>{busy && <Spinner />} Move The Deals</button>
-          </div>
-        </Modal>)}
-    </section>
-  );
-}
-
 export function Team({ me, onClose }) {
   const toast = useToast();
   const s = useSettings();
@@ -270,13 +214,17 @@ export function Team({ me, onClose }) {
       ...HUB_DEPTS.map(d => [d, draft.filter(p => !boss(p) && p.dept === d)]),
       ['No Department', draft.filter(p => !boss(p) && !HUB_DEPTS.includes(p.dept))]].filter(([, rows]) => rows.length);
     const last = s?.team_refresh;
+    const out = last?.left_out || [];
     return shell(<>
+        {me?.admin && out.length > 0 && <div class="note" role="status">
+          <b>In the hub but not shown here ({out.length}):</b> {out.map(p => p.email ? `${p.name} (${p.email})` : `${p.name} (no email)`).join(', ')}.
+          Only @totalchb.com Google accounts can sign in to this app. Give them their @totalchb.com email in the hub
+          and save; they appear here as soon as the hub sends the team.</div>}
         {groups.map(([label, rows]) => (
           <div key={label}>
             <div class="tm-group">{label}</div>
             {rows.map(p => <HubRow key={p.email} p={p} onLoginAs={canLogin(p) ? () => setLoginAs(p) : null} />)}
           </div>))}
-        <MoveDeals team={saved || []} tcs={s?.tcs} />
       </>, <>
         {me?.team_owner && <span class="tm-last">{last?.at ? `Last refreshed ${whenEt(last.at)} by ${last.by}` : 'Not refreshed yet'}</span>}
         {close}
@@ -310,7 +258,6 @@ export function Team({ me, onClose }) {
             onLoginAs={canLogin(p) ? () => setLoginAs(p) : null} />)}
         </section>))}
 
-      {me?.admin && <MoveDeals team={saved || []} tcs={s?.tcs} />}
     </>, <>
       {close}
       {admin && <button type="button" class="tm-refresh" onClick={save} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save Changes'}</button>}

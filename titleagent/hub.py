@@ -184,6 +184,19 @@ def team(secrets, post=None) -> list[dict]:
     return list((r.json() or {}).get("people") or [])
 
 
+def left_out(people: list[dict], allowed) -> list[dict]:
+    """The hub's people this app can't show: their sign-in email isn't one this app lets in (only @totalchb.com and
+    the ALLOWED_EMAILS list), or there is none. Name and email, for the note on Team Members (never logged)."""
+    out, seen = [], set()
+    for p in people:
+        email = str(p.get("email") or "").strip().lower()
+        if email in seen or (email and allowed(email)):
+            continue
+        seen.add(email)
+        out.append({"name": " ".join(str(p.get("name") or email or "?").split())[:80], "email": email[:120]})
+    return out[:20]
+
+
 def team_rows(people: list[dict], allowed) -> list[dict]:
     """The hub's people as this app's team: name, email, role (manager / admin / lead / member), dept (the hub's; none
     for managers and admins), sees and deptView (as the hub shows them), photo (a hub photo link or a small JPEG / PNG

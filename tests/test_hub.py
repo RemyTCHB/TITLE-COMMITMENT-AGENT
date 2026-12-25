@@ -255,7 +255,8 @@ def test_engine_team_follows_the_hub(monkeypatch):
     store.set_setting("admins", ["pat.tc@totalchb.com"], by="test")
     answer = [{"name": "Sample Boss", "email": "boss@totalchb.com", "role": "manager", "dept": "", "photo": ""},
               {"name": "Owner Lead", "email": "owner@totalchb.com", "role": "lead", "dept": "TC", "photo": ""},
-              {"name": "Pat Tc", "email": "pat.tc@totalchb.com", "role": "member", "dept": "TC", "photo": ""}]
+              {"name": "Pat Tc", "email": "pat.tc@totalchb.com", "role": "member", "dept": "TC", "photo": ""},
+              {"name": "Outside Helper", "email": "helper@example.com", "role": "member", "dept": "TC", "photo": ""}]
     asked = []
     monkeypatch.setattr(hub, "team", lambda _s: asked.append(1) or answer)
     secrets = replace(SECRETS, login_as_owner="owner@totalchb.com")
@@ -273,6 +274,8 @@ def test_engine_team_follows_the_hub(monkeypatch):
     assert [p["email"] for p in s["team"]] == ["boss@totalchb.com", "owner@totalchb.com", "pat.tc@totalchb.com"]
     assert s["admins"] == ["boss@totalchb.com"] and s["tcs"] == ["Owner Lead", "Pat Tc"]
     assert s["team_refresh"]["by"] == "Sample Boss" and s["team_refresh"]["at"]
+    # someone the hub has who can't sign in here is named, not dropped silently (owner 2026-12-25)
+    assert s["team_refresh"]["left_out"] == [{"name": "Outside Helper", "email": "helper@example.com"}]
     assert client.get("/v1/me", headers=h("owner")).json()["role"] == "lead" and not asked
 
     # Refresh From Hub: the owner only

@@ -74,17 +74,15 @@ sync when a rule changes. (The first Streamlit version and its Neon database wer
   refreshes.** The team changes only when the hub pushes it after its Team Members change (`POST /v1/hub/team`,
   signed with `HUB_SYNC_SECRET`; the hub's `api/_lib/hubops/team-push.js`) or when the owner (`LOGIN_AS_OWNER`, not
   during Login As) clicks Refresh From Hub (`POST /v1/team/refresh`). `take_team` saves it only when it changed
-  (recorded by "Universal Team Hub") and always records `settings/team_refresh` {at, by}, which only the owner sees
-  ("Last refreshed … by …"; `/v1/me` `team_owner`). An unreachable hub, or a team with no managers, keeps the team as
+  (recorded by "Universal Team Hub") and always records `settings/team_refresh` {at, by, left_out}: the owner sees
+  "Last refreshed … by …" (`/v1/me` `team_owner`); Managers and Admins see who the hub sent that can't sign in here
+  (`hub.left_out`: not @totalchb.com or ALLOWED_EMAILS), named in a note on Team Members (owner 2026-12-25). An unreachable hub, or a team with no managers, keeps the team as
   it was. Team Members only shows the team then (plus Login As User); `PUT /v1/team` answers 409 while the hub is
   connected and is used only without it (local work, tests). Names and emails live only in the database, never in
   this public repository. **Owner 2026-12-14: the whole hub team** (`{"all": true}`): Team Members is the hub's own
   layout, read-only, without its company chips (Managers, Admins, each department, No Department; role, department,
   Sees, Dept View). **Admin** (a hub role): a Manager's powers here (in `admins`), and Login As for Team Leaders and
   Members only. The daily email still goes to Managers, Admins and TC (`recipients_for`).
-- Move Deals To Another TC (owner 2026-12-13; Team Members, Managers): deals keep their TC's name as text, so a
-  renamed person's or a hand-over's deals move with `POST /v1/deals/reassign-tc` (`store.rename_tc`: every deal with
-  that name, any case, to someone on the team; `updated_at` untouched; audit/ keeps it).
 - Login As User (owner 2026-11-04, as in the hub; the owner, and since 2026-12-14 Admins for Team Leaders and Members):
   on Team Members the owner (GitHub secret `LOGIN_AS_OWNER`, never in the repo) can view the app as anyone who has signed in before: `POST /v1/login-as` makes
   a one-time Firebase sign-in for them marked `imp`, `POST /v1/login-as/back` returns (only from such a sign-in). An
