@@ -18,7 +18,10 @@ sync when a rule changes. (The first Streamlit version and its Neon database wer
   agent may draft one (moved / missing items), but a person approves it; only the text ever goes to the agent.
 - Secrets only from environment variables (`titleagent/config.py`): Cloud Run gets them from GitHub secrets at deploy.
   Never in code or chat.
-- **Access**: only verified @totalchb.com Google accounts. The engine checks every request's Firebase ID token
+- **Access**: only verified @totalchb.com Google accounts, plus guests (owner 2026-12-26): people on the hub's team
+  with another Google account whom the owner lets in on Team Members (`POST /v1/team/guests`, `settings/guests`, never
+  in this repo; dropped when the hub's team no longer has them). The engine (`can_sign_in`) and both rules files check
+  the same list (Storage reads it from Firestore). The engine checks every request's Firebase ID token
   (`engine/main.py`); the Firestore / Storage rules (`firebase/`) let the page read team data and write nothing but
   the person's own uploads. Every change goes through the engine.
 
@@ -76,7 +79,8 @@ sync when a rule changes. (The first Streamlit version and its Neon database wer
   during Login As) clicks Refresh From Hub (`POST /v1/team/refresh`). `take_team` saves it only when it changed
   (recorded by "Universal Team Hub") and always records `settings/team_refresh` {at, by, left_out}: the owner sees
   "Last refreshed … by …" (`/v1/me` `team_owner`); Managers and Admins see who the hub sent that can't sign in here
-  (`hub.left_out`: not @totalchb.com or ALLOWED_EMAILS), named in a note on Team Members (owner 2026-12-25). An unreachable hub, or a team with no managers, keeps the team as
+  (`hub.left_out`: not @totalchb.com, ALLOWED_EMAILS or a guest), named in a note on Team Members (owner 2026-12-25),
+  where the owner can Let In / Remove them (owner 2026-12-26). An unreachable hub, or a team with no managers, keeps the team as
   it was. Team Members only shows the team then (plus Login As User); `PUT /v1/team` answers 409 while the hub is
   connected and is used only without it (local work, tests). Names and emails live only in the database, never in
   this public repository. **Owner 2026-12-14: the whole hub team** (`{"all": true}`): Team Members is the hub's own

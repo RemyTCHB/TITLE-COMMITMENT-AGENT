@@ -18,18 +18,21 @@ if (EMULATORS) {
     JSON.stringify({ sub: 'emu-' + email, email, email_verified: verified, name: email.split('@')[0] })));
 }
 
+// A verified Google account. Whether it may use the app is the engine's call (/v1/me): @totalchb.com, or a guest the
+// owner let in from the hub's team (owner 2026-12-26). The database rules check the same.
 export function teamAccount(user) {
-  const email = (user?.email || '').toLowerCase();
-  return !!user && user.emailVerified && email.endsWith('@' + TEAM_DOMAIN);
+  return !!user && user.emailVerified;
 }
+
+export const companyAccount = user => (user?.email || '').toLowerCase().endsWith('@' + TEAM_DOMAIN);
 
 export async function signIn() {
   const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ hd: TEAM_DOMAIN, prompt: 'select_account' });  // offer company accounts first
+  provider.setCustomParameters({ prompt: 'select_account' });  // every Google account: guests sign in with theirs
   const { user } = await signInWithPopup(auth, provider);
   if (!teamAccount(user)) {
     await signOut(auth);
-    throw new Error(`${user.email} isn't a ${TEAM_DOMAIN} account. Sign in with your company Google account.`);
+    throw new Error(`${user.email} isn't a verified Google account.`);
   }
   return user;
 }

@@ -202,6 +202,11 @@ class TeamPerson(BaseModel):
     dept: Literal["TC", ""] = ""
     photo: str = Field(default="", max_length=120_000, description="'' or a small square JPEG as a data: URL")
 
+class GuestIn(BaseModel):
+    email: str = Field(min_length=3, max_length=120)
+    allow: bool
+
+
 class TeamIn(BaseModel):
     people: list[TeamPerson] = Field(max_length=60)
 
@@ -253,18 +258,32 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         e.store.set_setting("tcs", [p["name"] for p in tc if p["role"] == "lead"]
                             + [p["name"] for p in tc if p["role"] != "lead"], by=by)
 
+    def can_sign_in(e: Engine, email: str, settings: dict | None = None) -> bool:
+        """@totalchb.com (ALLOWED_DOMAINS / ALLOWED_EMAILS), or a guest: someone on the hub's team with another Google
+        account whom the owner let in on Team Members (owner 2026-12-26; settings/guests, never in this repo)."""
+        s = e.secrets
+        if email_allowed(email, s.allowed_emails, s.allowed_domains):
+            return True
+        guests = (settings if settings is not None else e.store.get_settings()).get("guests") or []
+        return bool(email) and email.strip().lower() in guests
+
     def take_team(e: Engine, people: list[dict], by: str) -> str:
         """Saves the hub's team (owner 2026-12-15: only when the hub says it changed, POST /v1/hub/team, or when the
         owner presses Refresh From Hub; no timed reads). Saved only when something changed; the refresh itself (when
         and who) is always recorded for the owner's line on Team Members. No managers in the answer: the team stays
         as it was. Logs counts only."""
-        s = e.secrets
-        allowed = lambda m: email_allowed(m, s.allowed_emails, s.allowed_domains)  # noqa: E731
+        settings = e.store.get_settings()
+        sent = {str(p.get("email") or "").strip().lower() for p in people}
+        guests = [g for g in settings.get("guests") or [] if g in sent]  # off the hub's team: no longer let in
+        allowed = lambda m: can_sign_in(e, m, {"guests": guests})  # noqa: E731
         rows = hub.team_rows(people, allowed)
         if not any(p["role"] == "manager" for p in rows):
             log.warning("team from the hub: no managers in the answer, kept as it was")
             return "failed"
-        same = team_key(e.store.get_settings().get("team")) == team_key(rows)
+        if guests != list(settings.get("guests") or []):
+            e.store.set_setting("guests", guests, by="Universal Team Hub")
+            log.info("guests no longer on the hub's team removed; %d left", len(guests))
+        same = team_key(settings.get("team")) == team_key(rows)
         if not same:
             save_team(e, rows, by="Universal Team Hub")
             log.info("team from the hub: %d people, %d managers", len(rows), sum(p["role"] == "manager" for p in rows))
@@ -282,11 +301,10 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         except Exception as exc:
             raise HTTPException(401, "Your sign-in has expired. Sign in again.") from exc
         email = str(claims.get("email") or "").lower()
-        s = e.secrets
-        if not (claims.get("email_verified") and email_allowed(email, s.allowed_emails, s.allowed_domains)):
+        settings = e.store.get_settings()
+        if not (claims.get("email_verified") and can_sign_in(e, email, settings)):
             raise HTTPException(403, f"{email or 'This account'} doesn't have access to the Title Commitment & Lien "
                                      "Agent.")
-        settings = e.store.get_settings()
         admins = [a.strip().lower() for a in settings.get("admins", []) if a.strip()]
         is_admin = not admins or email in admins
         on_team = next((p for p in settings.get("team") or [] if p.get("email") == email), None)
@@ -400,6 +418,41 @@ def create_app(engine: Engine | None = None) -> FastAPI:
                 "team_from_hub": e.secrets.has_hub,
                 "team_owner": bool(owner and u.email == owner and not u.imp)}
 
+    @app.post("/v1/team/guests")
+    def team_guest(body: GuestIn, u: User = Depends(user), e: Engine = Depends(eng)):
+        """Team Members → Let In / Remove (the owner only, never from a Login As sign-in; owner 2026-12-26): someone
+        on the hub's team with a non-company Google account may sign in. Only people the hub sent; the list lives
+        in settings/guests (never in this public repo) and the Firestore / Storage rules read it. Then the team is
+        read from the hub again so they show (or leave) at once. Kept in audit/; the log has counts only."""
+        owner = e.secrets.login_as_owner
+        if not (owner and u.email == owner and not u.imp):
+            raise HTTPException(403, "Only the owner can let people in.")
+        email = body.email.strip().lower()
+        settings = e.store.get_settings()
+        guests = list(settings.get("guests") or [])
+        if body.allow:
+            sent = {p.get("email") for p in (settings.get("team_refresh") or {}).get("left_out") or []}
+            if email not in sent or not re.match(r"^[^@\s]+@[^@\s]+\.[a-z]{2,}$", email):
+                raise HTTPException(400, "Only someone on the hub's team can be let in.")
+            if email not in guests:
+                guests.append(email)
+        elif email in guests:
+            guests.remove(email)
+        else:
+            raise HTTPException(404, "They aren't on the list.")
+        e.store.set_setting("guests", guests, by=u.by)
+        e.store.add_audit("guest let in" if body.allow else "guest removed", by=u.by, email=email)
+        log.info("guests: %d", len(guests))
+        result = "later"
+        if e.secrets.has_hub:
+            try:
+                people = hub.team(e.secrets)
+                me_row = next((p for p in people if str(p.get("email") or "").lower() == u.email), {})
+                result = take_team(e, people, by=str(me_row.get("name") or u.email))
+            except hub.HubTeamError as exc:
+                log.warning("team after guests: %s", type(exc).__name__)
+        return {"guests": len(guests), "team": result}
+
     @app.post("/v1/team/refresh")
     def refresh_team(u: User = Depends(user), e: Engine = Depends(eng)):
         """Team Members → Refresh From Hub: only the owner (owner 2026-12-15), never from a Login As sign-in."""
@@ -490,7 +543,7 @@ def create_app(engine: Engine | None = None) -> FastAPI:
         if not (e.accounts and not u.imp and (is_owner or u.role == "admin")):
             raise HTTPException(403, "Only the owner and Admins can do this.")
         target = body.email.strip().lower()
-        if target in (owner, u.email) or not email_allowed(target, e.secrets.allowed_emails, e.secrets.allowed_domains):
+        if target in (owner, u.email) or not can_sign_in(e, target):
             raise HTTPException(400, "Which team member?")
         if not is_owner:
             them = next((p for p in e.store.get_settings().get("team") or [] if p.get("email") == target), None)

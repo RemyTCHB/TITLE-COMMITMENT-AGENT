@@ -4,10 +4,12 @@ rules_version = '2';
 // engine picks them up (and removes them once saved).
 service firebase.storage {
   match /b/{bucket}/o {
+    // totalchb.com, or a guest the owner let in (Firestore settings/guests; publishing asks once to let Storage read it).
     function team() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email.lower().matches('.*@totalchb[.]com$');
+        && (request.auth.token.email.lower().matches('.*@totalchb[.]com$')
+            || request.auth.token.email.lower() in firestore.get(/databases/(default)/documents/settings/guests).data.value);
     }
     // Commitments and contracts (documents/<id>/<file>) and each review's full analysis (runs/<id>.json).
     match /documents/{docId}/{file} { allow read: if team(); }

@@ -6,7 +6,7 @@ import './kit/glass.css';  // the glass controls (docs/GLASS-UI.md): after the a
 import './kit/glass.js';
 import { api } from './api.js';
 import { startAurora } from './aurora.js';
-import { auth, signIn, signOutNow, teamAccount } from './firebase.js';
+import { auth, companyAccount, signIn, signOutNow, teamAccount } from './firebase.js';
 import { go, useRoute } from './router.js';
 import { Header } from './header.jsx';
 import { syncClock } from './status.js';
@@ -26,7 +26,7 @@ function Gate({ error, busy, onSignIn }) {
     <section class="card gate">
       <h2>Sign In To The Title Commitment &amp; Lien <span class="accent">Agent</span></h2>
       <p>Every item needed to close, read from the title commitment. Sign in with your company Google account
-        (@totalchb.com).</p>
+        (@totalchb.com), or the Google account the owner let in.</p>
       <button class="g-btn g-primary g-pill" onClick={onSignIn} disabled={busy}>
         {busy ? <Spinner /> : null} Sign In With Google
       </button>
@@ -67,9 +67,15 @@ function App() {
   }, []);
   useEffect(() => { updateFades(); });
   useEffect(() => onAuthStateChanged(auth, u => {
-    if (u && !teamAccount(u)) { signOutNow(); setError(`${u.email} doesn't have access. Use your @totalchb.com account.`); setUser(null); return; }
-    setUser(u || null);
-    if (u) api.me().then(setMe).catch(e => setError(e.message));
+    if (u && !teamAccount(u)) { signOutNow(); setError(`${u.email} isn't a verified Google account.`); setUser(null); return; }
+    const refuse = () => { signOutNow(); setMe(null); setUser(null);
+      setError(`${u.email} doesn't have access. Use your @totalchb.com account, or ask the owner to let you in.`); };
+    // Another Google account (a guest the owner let in from the hub's team, owner 2026-12-26): the engine says
+    // whether it may come in before anything shows. Company accounts open at once, as before.
+    const guest = u && !companyAccount(u);
+    setUser(guest ? undefined : u || null);
+    if (u) api.me().then(m => { setMe(m); if (guest) setUser(u); })
+      .catch(e => { if (e.refused) refuse(); else { setError(e.message); if (guest) setUser(u); } });
     else setMe(null);
   }), []);
   const doSignIn = async () => {

@@ -4,11 +4,13 @@ rules_version = '2';
 // its own Google identity and is not bound by these rules.
 service cloud.firestore {
   match /databases/{database}/documents {
-    // A verified Google account at totalchb.com (keep in step with ALLOWED_DOMAINS in the engine).
+    // A verified Google account at totalchb.com (keep in step with ALLOWED_DOMAINS in the engine), or a guest: someone
+    // on the hub's team with another Google account whom the owner let in (settings/guests, kept by the engine).
     function team() {
       return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email.lower().matches('.*@totalchb[.]com$');
+        && (request.auth.token.email.lower().matches('.*@totalchb[.]com$')
+            || request.auth.token.email.lower() in get(/databases/$(database)/documents/settings/guests).data.value);
     }
 
     match /deals/{dealId} {

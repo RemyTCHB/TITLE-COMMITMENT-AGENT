@@ -926,6 +926,10 @@ def story(reader: str) -> list:
         "change, and anyone removed from the hub leaves this team. Nothing refreshes on a timer.",
         "Anyone else with a @totalchb.com account can still sign in, as a Member.",
     ])]
+    s += [P("Someone on the hub's team without a @totalchb.com email is named at the top of Team Members, "
+            "<b>In the hub but not shown here</b>. Give them a company email in the hub, or the owner clicks "
+            "<b>Let In</b> on them and confirms: they then sign in with their own Google account and see every deal, "
+            "like anyone on the team. <b>Remove</b> (the owner), or removing them from the hub's team, takes it away.")]
     s += [box("<b>Login As User</b> (the owner only): on Team Members, the owner can see the app exactly as "
               "someone sees it. Click <b>Login As User</b> on that person and confirm. An orange bar across the top "
               "shows whose view it is; <b>Back To</b> returns to your own account. Anything changed meanwhile is "

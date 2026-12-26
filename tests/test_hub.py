@@ -285,6 +285,33 @@ def test_engine_team_follows_the_hub(monkeypatch):
     assert store.get_settings()["team_refresh"]["by"] == "Owner Lead"
     assert client.get("/v1/me", headers=h("owner")).json()["team_owner"] is True
 
+    # Let In (owner 2026-12-26): only the owner, only someone the hub sent; then they sign in and are on the team
+    assert client.get("/v1/me", headers=h("helper")).status_code == 403
+    assert client.post("/v1/team/guests", json={"email": "helper@example.com", "allow": True},
+                       headers=h("tc")).status_code == 403
+    assert client.post("/v1/team/guests", json={"email": "someone@gmail.com", "allow": True},
+                       headers=h("owner")).status_code == 400  # not on the hub's team
+    r = client.post("/v1/team/guests", json={"email": "Helper@Example.com", "allow": True}, headers=h("owner"))
+    assert r.status_code == 200 and r.json() == {"guests": 1, "team": "changed"}
+    s = store.get_settings()
+    assert s["guests"] == ["helper@example.com"] and s["team_refresh"]["left_out"] == []
+    assert "helper@example.com" in [p["email"] for p in s["team"]]
+    assert client.get("/v1/me", headers=h("helper")).json()["role"] == "member"
+    assert client.get("/v1/me", headers=h("outsider")).status_code == 403  # everyone else still can't
+    # off the hub's team: no longer let in
+    without = [p for p in answer if p["email"] != "helper@example.com"]
+    body = json.dumps({"event": "team", "by": "Sample Boss", "people": without}).encode()
+    assert client.post("/v1/hub/team", content=body, headers=hub.signed_headers("s3cret", body)).status_code == 200
+    assert store.get_settings()["guests"] == [] and client.get("/v1/me", headers=h("helper")).status_code == 403
+    # Remove: back on the hub's team, let in, then removed by the owner
+    monkeypatch.setattr(hub, "team", lambda _s: answer)
+    client.post("/v1/team/refresh", headers=h("owner"))
+    client.post("/v1/team/guests", json={"email": "helper@example.com", "allow": True}, headers=h("owner"))
+    r = client.post("/v1/team/guests", json={"email": "helper@example.com", "allow": False}, headers=h("owner"))
+    assert r.status_code == 200 and r.json()["guests"] == 0
+    assert client.get("/v1/me", headers=h("helper")).status_code == 403
+    assert "helper@example.com" not in [p["email"] for p in store.get_settings()["team"]]
+
     # with the hub connected, the team isn't changed here
     team = [{"name": "Owner Lead", "email": "owner@totalchb.com", "role": "manager"}]
     r = client.put("/v1/team", json={"people": team}, headers=h("tc"))

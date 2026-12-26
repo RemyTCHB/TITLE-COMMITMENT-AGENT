@@ -103,6 +103,50 @@ function Row({ p, admin, onEdit, onRemove, onLoginAs }) {
 // One person as the hub's Team Members shows them, read-only (the hub is where they change).
 const Chevron = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
   stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>;
+// Who the hub sent that can't sign in here, and the guests the owner let in with another Google account (owner
+// 2026-12-26): Managers and Admins see both; only the owner lets someone in or removes them (POST /v1/team/guests).
+function Guests({ out, guests, team, owner }) {
+  const toast = useToast();
+  const [ask, setAsk] = useState(null);  // { p, allow }
+  const [busy, setBusy] = useState(false);
+  const named = email => team.find(p => p.email === email)?.name || email;
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await api.teamGuest(ask.p.email, ask.allow);
+      toast(ask.allow ? (r.team === 'later' ? `${ask.p.name} can sign in; they show here once the hub answers.`
+        : `${ask.p.name} can sign in now.`) : `${ask.p.name} can no longer sign in.`);
+      setAsk(null);
+    } catch (e) { toast(e.message, true); } finally { setBusy(false); }
+  };
+  if (!out.length && !guests.length) return null;
+  return (<>
+    {out.length > 0 && <div class="note guests" role="status">
+      <b>In the hub but not shown here ({out.length}):</b> these accounts aren't @totalchb.com, so they can't sign in.
+      {owner ? ' Let one in to use their own Google account, or give them a @totalchb.com email in the hub.'
+        : ' The owner can let them in, or give them a @totalchb.com email in the hub.'}
+      <ul>{out.map(p => <li key={p.email || p.name}><span>{p.name} <small>{p.email || 'no email'}</small></span>
+        {owner && p.email && <button type="button" class="g-btn g-sm g-pill" onClick={() => setAsk({ p, allow: true })}>Let In</button>}</li>)}</ul>
+    </div>}
+    {guests.length > 0 && <div class="note guests" role="status">
+      <b>Signing in with another Google account ({guests.length}):</b>
+      <ul>{guests.map(email => <li key={email}><span>{named(email)} <small>{email}</small></span>
+        {owner && <button type="button" class="g-btn g-sm g-pill" onClick={() => setAsk({ p: { name: named(email), email }, allow: false })}>Remove</button>}</li>)}</ul>
+    </div>}
+    {ask && <Modal title={ask.allow ? `Let ${ask.p.name} In?` : `Remove ${ask.p.name}?`} onClose={() => !busy && setAsk(null)}>
+      <p class="lede" style="font-size:15px">{ask.allow
+        ? <>{ask.p.name} will sign in with {ask.p.email} and see every deal, like anyone on the team. Removing them
+          from the hub's team takes this away.</>
+        : <>{ask.p.name} won't be able to sign in with {ask.p.email} any more.</>}</p>
+      <div class="g-actions">
+        <button class="g-btn g-pill" disabled={busy} onClick={() => setAsk(null)}>Cancel</button>
+        <button class="g-btn g-primary g-pill" disabled={busy} onClick={go}>{busy ? <Spinner /> : null}
+          {ask.allow ? 'Let In' : 'Remove'}</button>
+      </div>
+    </Modal>}
+  </>);
+}
+
 function HubRow({ p, onLoginAs }) {
   return (
     <div class="tm-row">
@@ -216,10 +260,7 @@ export function Team({ me, onClose }) {
     const last = s?.team_refresh;
     const out = last?.left_out || [];
     return shell(<>
-        {me?.admin && out.length > 0 && <div class="note" role="status">
-          <b>In the hub but not shown here ({out.length}):</b> {out.map(p => p.email ? `${p.name} (${p.email})` : `${p.name} (no email)`).join(', ')}.
-          Only @totalchb.com Google accounts can sign in to this app. Give them their @totalchb.com email in the hub
-          and save; they appear here as soon as the hub sends the team.</div>}
+        {me?.admin && <Guests out={out} guests={s?.guests || []} team={draft} owner={!!me.team_owner} />}
         {groups.map(([label, rows]) => (
           <div key={label}>
             <div class="tm-group">{label}</div>

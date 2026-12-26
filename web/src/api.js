@@ -54,6 +54,7 @@ export const jobId = () => 'job-' + crypto.randomUUID().replace(/-/g, '').slice(
 export const api = {
   call,
   me: () => call('GET', '/v1/me'),
+  teamGuest: (email, allow) => call('POST', '/v1/team/guests', { email, allow }),
   read: body => call('POST', '/v1/read', body),
   review: body => call('POST', '/v1/review', body),
   rerun: (dealId, job_id) => call('POST', `/v1/deals/${dealId}/rerun`, { job_id }),

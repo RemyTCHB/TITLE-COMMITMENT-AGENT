@@ -17,6 +17,7 @@ TOKENS = {
     "tc": {"email": "pat.tc@totalchb.com", "email_verified": True, "uid": "u-tc"},
     "owner": {"email": "owner@totalchb.com", "email_verified": True, "uid": "u-owner"},
     "outsider": {"email": "someone@gmail.com", "email_verified": True, "uid": "u-x"},
+    "helper": {"email": "helper@example.com", "email_verified": True, "uid": "u-helper"},
     "unverified": {"email": "new@totalchb.com", "email_verified": False, "uid": "u-new"},
 }
 
